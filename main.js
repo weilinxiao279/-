@@ -18,7 +18,8 @@ createApp({
             subject: '',
             date: '',
             time: '',
-            notes: ''
+            notes: '',
+            type: 'exam' // 'exam' 表示考试，'assignment' 表示作业
         });
         
         // 计时器
@@ -202,7 +203,8 @@ createApp({
                 subject: exam.subject,
                 date: exam.date,
                 time: exam.time,
-                notes: exam.notes || ''
+                notes: exam.notes || '',
+                type: exam.type || 'exam' // 默认为考试
             };
             showEditModal.value = true;
         };
@@ -222,7 +224,7 @@ createApp({
             }
             
             if (showEditModal.value && editingExam.value) {
-                // 编辑现有考试
+                // 编辑现有考试/作业
                 const index = exams.value.findIndex(e => e.id === editingExam.value.id);
                 if (index !== -1) {
                     exams.value[index] = {
@@ -230,15 +232,15 @@ createApp({
                         ...form.value
                     };
                 }
-                showNotification('考试信息已更新', 'success');
+                showNotification(form.value.type === 'exam' ? '考试信息已更新' : '作业信息已更新', 'success');
             } else {
-                // 添加新考试
-                const newExam = {
+                // 添加新考试/作业
+                const newItem = {
                     id: Date.now().toString(),
                     ...form.value
                 };
-                exams.value.push(newExam);
-                showNotification('考试已添加', 'success');
+                exams.value.push(newItem);
+                showNotification(form.value.type === 'exam' ? '考试已添加' : '作业已添加', 'success');
             }
             
             saveExams();
@@ -257,7 +259,8 @@ createApp({
                 subject: '',
                 date: '',
                 time: '',
-                notes: ''
+                notes: '',
+                type: 'exam' // 默认值为考试
             };
         };
         

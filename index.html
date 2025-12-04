@@ -217,41 +217,51 @@
                         <div v-else class="space-y-4">
                             <div v-for="(exam, index) in sortedExams" 
                                  :key="exam.id" 
-                                 class="exam-card bg-gray-50 rounded-lg p-4 border border-gray-200"
-                                 :style="{ 'animation-delay': `${index * 0.1}s` }">
-                                
+                                 :class="['exam-card', 'rounded-lg', 'p-3', 'border', 'transition-all', 'duration-300', 'hover:translate-y-[-2px]', 'hover:shadow-md']"
+                                 :style="{ 'animation-delay': `${index * 0.1}s` }"
+                                 :class="{
+                                     'bg-blue-50': exam.type === 'exam',
+                                     'border-blue-200': exam.type === 'exam',
+                                     'bg-purple-50': exam.type === 'assignment',
+                                     'border-purple-200': exam.type === 'assignment'
+                                 }">
+                                 
                                 <!-- 考试信息 -->
-                                <div class="flex items-start justify-between mb-3">
+                                <div class="flex items-start justify-between mb-2">
                                     <div class="flex-1">
-                                        <h4 class="text-lg font-semibold text-gray-900 mb-1">{{ exam.subject }}</h4>
-                                        <div class="flex items-center space-x-4 text-sm text-gray-600">
+                                        <div class="flex items-center gap-2 mb-1">
+                                            <h4 class="text-base font-semibold text-gray-900">{{ exam.subject }}</h4>
+                                            <span v-if="exam.type === 'assignment'" class="text-xs bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full">作业</span>
+                                            <span v-else class="text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">考试</span>
+                                        </div>
+                                        <div class="flex items-center space-x-3 text-xs text-gray-600">
                                             <span class="flex items-center">
-                                                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
                                                 </svg>
                                                 {{ formatDate(exam.date) }}
                                             </span>
                                             <span class="flex items-center">
-                                                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                                                 </svg>
                                                 {{ exam.time }}
                                             </span>
                                         </div>
-                                        <p v-if="exam.notes" class="text-sm text-gray-500 mt-2">{{ exam.notes }}</p>
+                                        <p v-if="exam.notes" class="text-xs text-gray-500 mt-1 truncate">{{ exam.notes }}</p>
                                     </div>
                                     
                                     <!-- 操作按钮 -->
-                                    <div class="flex items-center space-x-2 ml-4">
+                                    <div class="flex items-center space-x-1 ml-2">
                                         <button @click="editExam(exam)" 
-                                                class="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                class="p-1 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
                                             </svg>
                                         </button>
                                         <button @click="deleteExam(exam)" 
-                                                class="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                class="p-1 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
                                             </svg>
                                         </button>
@@ -259,42 +269,43 @@
                                 </div>
                                 
                                 <!-- 倒计时 -->
-                                <div class="bg-white rounded-lg p-3 border border-gray-200">
-                                    <div class="flex items-center justify-between mb-2">
-                                        <span class="text-sm font-medium text-gray-700">距离考试还有</span>
+                                <div class="bg-white rounded-md p-2 border border-gray-200">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <span class="text-xs font-medium text-gray-700">{{ exam.type === 'assignment' ? '距离截止' : '距离考试' }}还有</span>
                                         <span :class="getCountdownClass(exam)" 
-                                              class="text-xs px-2 py-1 rounded-full font-medium">
+                                              class="text-xs px-1.5 py-0.5 rounded-full font-medium">
                                             {{ getCountdownStatus(exam) }}
                                         </span>
                                     </div>
                                     
-                                    <div class="grid grid-cols-4 gap-2 text-center">
-                                        <div class="countdown-digit bg-gray-100 rounded-lg p-2">
-                                            <div class="text-2xl font-bold text-gray-900">{{ getCountdown(exam).days }}</div>
+                                    <div class="grid grid-cols-4 gap-1 text-center">
+                                        <div class="countdown-digit bg-gray-100 rounded-md p-1">
+                                            <div class="text-lg font-bold text-gray-900">{{ getCountdown(exam).days }}</div>
                                             <div class="text-xs text-gray-500">天</div>
                                         </div>
-                                        <div class="countdown-digit bg-gray-100 rounded-lg p-2">
-                                            <div class="text-2xl font-bold text-gray-900">{{ getCountdown(exam).hours }}</div>
+                                        <div class="countdown-digit bg-gray-100 rounded-md p-1">
+                                            <div class="text-lg font-bold text-gray-900">{{ getCountdown(exam).hours }}</div>
                                             <div class="text-xs text-gray-500">时</div>
                                         </div>
-                                        <div class="countdown-digit bg-gray-100 rounded-lg p-2">
-                                            <div class="text-2xl font-bold text-gray-900">{{ getCountdown(exam).minutes }}</div>
+                                        <div class="countdown-digit bg-gray-100 rounded-md p-1">
+                                            <div class="text-lg font-bold text-gray-900">{{ getCountdown(exam).minutes }}</div>
                                             <div class="text-xs text-gray-500">分</div>
                                         </div>
-                                        <div class="countdown-digit bg-gray-100 rounded-lg p-2">
-                                            <div class="text-2xl font-bold text-gray-900">{{ getCountdown(exam).seconds }}</div>
+                                        <div class="countdown-digit bg-gray-100 rounded-md p-1">
+                                            <div class="text-lg font-bold text-gray-900">{{ getCountdown(exam).seconds }}</div>
                                             <div class="text-xs text-gray-500">秒</div>
                                         </div>
                                     </div>
                                     
                                     <!-- 进度条 -->
-                                    <div class="mt-3">
-                                        <div class="flex items-center justify-between text-xs text-gray-500 mb-1">
-                                            <span>备考进度</span>
+                                    <div class="mt-2">
+                                        <div class="flex items-center justify-between text-xs text-gray-500 mb-0.5">
+                                            <span>准备进度</span>
                                             <span>{{ getProgress(exam) }}%</span>
                                         </div>
-                                        <div class="w-full bg-gray-200 rounded-full h-2">
-                                            <div class="progress-bar bg-blue-600 h-2 rounded-full" 
+                                        <div class="w-full bg-gray-200 rounded-full h-1.5">
+                                            <div class="progress-bar rounded-full h-1.5" 
+                                                 :class="exam.type === 'exam' ? 'bg-blue-500' : 'bg-purple-500'"
                                                  :style="{ width: getProgress(exam) + '%' }"></div>
                                         </div>
                                     </div>
@@ -435,7 +446,7 @@
                 <div class="p-6">
                     <div class="flex items-center justify-between mb-4">
                         <h3 class="text-xl font-serif font-bold text-gray-900">
-                            {{ showEditModal ? '编辑考试' : '添加考试' }}
+                            {{ showEditModal ? (editingExam.type === 'assignment' ? '编辑作业' : '编辑考试') : '添加安排' }}
                         </h3>
                         <button @click="closeModal" 
                                 class="text-gray-400 hover:text-gray-600 transition-colors">
@@ -457,7 +468,7 @@
                         
                         <div class="grid grid-cols-2 gap-4">
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-2">考试日期</label>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">日期</label>
                                 <input v-model="form.date" 
                                        type="date" 
                                        required
@@ -465,11 +476,25 @@
                             </div>
                             
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-2">考试时间</label>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">时间</label>
                                 <input v-model="form.time" 
                                        type="time" 
                                        required
                                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">类型</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <label class="flex items-center justify-center p-2 border-2 border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors" :class="{ 'border-blue-500 bg-blue-50': form.type === 'exam' }">
+                                    <input type="radio" v-model="form.type" value="exam" class="sr-only" checked>
+                                    <span class="text-sm font-medium text-gray-700">考试</span>
+                                </label>
+                                <label class="flex items-center justify-center p-2 border-2 border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors" :class="{ 'border-purple-500 bg-purple-50': form.type === 'assignment' }">
+                                    <input type="radio" v-model="form.type" value="assignment" class="sr-only">
+                                    <span class="text-sm font-medium text-gray-700">作业</span>
+                                </label>
                             </div>
                         </div>
                         
@@ -484,7 +509,7 @@
                         <div class="flex space-x-3 pt-4">
                             <button type="submit" 
                                     class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg font-medium ripple transition-colors">
-                                {{ showEditModal ? '保存修改' : '添加考试' }}
+                                {{ showEditModal ? '保存修改' : (form.type === 'exam' ? '添加考试' : '添加作业') }}
                             </button>
                             <button type="button" 
                                     @click="closeModal"
