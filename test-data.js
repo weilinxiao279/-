@@ -1,9 +1,9 @@
 // 测试数据生成器
 const TestDataGenerator = {
-    // 生成示例考试数据
+    // 生成示例考试和作业数据
     generateSampleExams: () => {
         const today = new Date();
-        const exams = [];
+        const items = [];
         
         // 考试科目列表
         const subjects = [
@@ -12,8 +12,15 @@ const TestDataGenerator = {
             '计算机组成原理', '编译原理', '人工智能', '机器学习', '深度学习'
         ];
         
-        // 生成15个示例考试
-        for (let i = 0; i < 15; i++) {
+        // 作业题目列表
+        const assignments = [
+            '高等数学课后习题', '线性代数矩阵作业', '概率论统计实验', '大学英语作文', '程序设计实践',
+            '数据结构算法实现', '计算机网络实验报告', '操作系统课程设计', '数据库原理作业', '软件工程文档',
+            '计算机组成原理实验', '编译原理语法分析', '人工智能项目', '机器学习模型训练', '深度学习论文阅读'
+        ];
+        
+        // 生成10个示例考试
+        for (let i = 0; i < 10; i++) {
             const examDate = new Date(today);
             // 随机生成未来1-30天内的考试
             examDate.setDate(today.getDate() + Math.floor(Math.random() * 30) + 1);
@@ -22,16 +29,39 @@ const TestDataGenerator = {
             const hour = Math.floor(Math.random() * 12) + 8;
             const minute = Math.floor(Math.random() * 4) * 15; // 0, 15, 30, 45
             
-            exams.push({
+            items.push({
                 id: `exam_${i + 1}`,
                 subject: subjects[i % subjects.length],
                 date: examDate.toISOString().split('T')[0],
                 time: `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`,
-                notes: `这是${subjects[i % subjects.length]}的期末考试，请认真准备。`
+                notes: `这是${subjects[i % subjects.length]}的期末考试，请认真准备。`,
+                type: 'exam', // 考试类型
+                pinned: false // 顶置状态
             });
         }
         
-        return exams;
+        // 生成10个示例作业
+        for (let i = 0; i < 10; i++) {
+            const assignmentDate = new Date(today);
+            // 随机生成未来1-30天内的作业截止日期
+            assignmentDate.setDate(today.getDate() + Math.floor(Math.random() * 30) + 1);
+            
+            // 随机生成截止时间（8:00-20:00）
+            const hour = Math.floor(Math.random() * 12) + 8;
+            const minute = Math.floor(Math.random() * 4) * 15; // 0, 15, 30, 45
+            
+            items.push({
+                id: `assignment_${i + 1}`,
+                subject: assignments[i % assignments.length],
+                date: assignmentDate.toISOString().split('T')[0],
+                time: `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`,
+                notes: `完成${assignments[i % assignments.length]}，并提交到教学平台。`,
+                type: 'assignment', // 作业类型
+                pinned: false // 顶置状态
+            });
+        }
+        
+        return items;
     },
     
     // 添加测试数据到本地存储

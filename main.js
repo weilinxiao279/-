@@ -6,6 +6,7 @@ createApp({
         // 响应式数据
         const exams = ref([]);
         const currentView = ref('list');
+        const listType = ref('all'); // 添加列表类型：all, exam, homework
         const showAddModal = ref(false);
         const showEditModal = ref(false);
         const editingExam = ref(null);
@@ -48,7 +49,8 @@ createApp({
             location: {
                 place: '',
                 room: ''
-            }
+            },
+            pinned: false
         });
         
         // 计时器
@@ -58,8 +60,29 @@ createApp({
         const weekDays = ['日', '一', '二', '三', '四', '五', '六'];
         
         // 计算属性
+        const pinnedExams = computed(() => {
+            // 筛选所有已顶置的项目
+            return exams.value.filter(exam => exam.pinned && !exam.completed).sort((a, b) => new Date(a.date) - new Date(b.date));
+        });
+        
         const sortedExams = computed(() => {
-            return [...exams.value].sort((a, b) => new Date(a.date) - new Date(b.date));
+            let filteredExams = [...exams.value];
+            
+            // 根据listType过滤
+            if (listType.value === 'exam') {
+                filteredExams = filteredExams.filter(item => item.type === 'exam');
+            } else if (listType.value === 'homework') {
+                filteredExams = filteredExams.filter(item => item.type === 'assignment');
+            }
+            
+            // 排序：顶置项目优先，然后按日期排序
+            return filteredExams.sort((a, b) => {
+                // 顶置项目排在前面
+                if (a.pinned && !b.pinned) return -1;
+                if (!a.pinned && b.pinned) return 1;
+                // 日期升序排序
+                return new Date(a.date) - new Date(b.date);
+            });
         });
         
         const upcomingExams = computed(() => {
@@ -74,6 +97,33 @@ createApp({
                 const examDate = new Date(exam.date);
                 return examDate <= threeDaysLater;
             });
+        });
+        
+        // 作业相关计算属性
+        // 总数量（包括已完成和未完成）
+        const totalExamsAll = computed(() => {
+            return exams.value.filter(item => item.type === 'exam').length;
+        });
+        
+        const totalHomeworksAll = computed(() => {
+            return exams.value.filter(item => item.type === 'assignment').length;
+        });
+        
+        // 未完成数量
+        const totalExams = computed(() => {
+            return exams.value.filter(item => item.type === 'exam' && !item.completed).length;
+        });
+        
+        const totalHomeworks = computed(() => {
+            return exams.value.filter(item => item.type === 'assignment' && !item.completed).length;
+        });
+        
+        const urgentExamsOnly = computed(() => {
+            return urgentExams.value.filter(item => item.type === 'exam' && !item.completed).length;
+        });
+        
+        const urgentHomeworksOnly = computed(() => {
+            return urgentExams.value.filter(item => item.type === 'assignment' && !item.completed).length;
         });
         
         const thisWeekExams = computed(() => {
@@ -216,6 +266,28 @@ createApp({
             return { days, hours, minutes, seconds, isOverdue: false };
         };
         
+        const getRemainingTime = (exam) => {
+            const countdown = getCountdown(exam);
+            
+            if (countdown.isOverdue) {
+                return '已过期';
+            }
+            
+            let result = '';
+            if (countdown.days > 0) {
+                result += `${countdown.days}天`;
+            }
+            if (countdown.hours > 0 || countdown.days > 0) {
+                result += `${countdown.hours}小时`;
+            }
+            
+            if (result === '') {
+                result = `${countdown.minutes}分钟内`;
+            }
+            
+            return `剩余${result}`;
+        };
+        
         const getCountdownClass = (exam) => {
             const examDate = new Date(`${exam.date}T${exam.time}`);
             const now = new Date();
@@ -333,7 +405,8 @@ createApp({
                     place: exam.location?.place || '',
                     room: exam.location?.room || ''
                 }, // 地点信息
-                progress: exam.progress || 0
+                progress: exam.progress || 0,
+                pinned: exam.pinned || false
             };
             showEditModal.value = true;
         };
@@ -350,6 +423,12 @@ createApp({
             exam.completed = !exam.completed;
             saveExams();
             showNotification(exam.completed ? '任务已标记为完成' : '任务已取消完成', 'success');
+        };
+        
+        const togglePinned = (exam) => {
+            exam.pinned = !exam.pinned;
+            saveExams();
+            showNotification(exam.pinned ? '已顶置' : '已取消顶置', 'success');
         };
         
         const saveExam = () => {
@@ -397,7 +476,8 @@ createApp({
                 notes: '',
                 type: 'exam', // 默认值为考试
                 location: { place: '', room: '' }, // 地点信息
-                progress: 0
+                progress: 0,
+                pinned: false
             };
             editingExam.value = null;
         };
@@ -447,8 +527,8 @@ createApp({
                     radius: ['60%', '80%'],
                     center: ['50%', '50%'],
                     data: [
-                        { value: upcomingExams.value.length, name: '待考', itemStyle: { color: '#2563eb' } },
-                        { value: exams.value.length - upcomingExams.value.length, name: '已考', itemStyle: { color: '#e5e7eb' } }
+                        { value: upcomingExams.value.length, name: '未完成', itemStyle: { color: '#2563eb' } },
+                        { value: exams.value.length - upcomingExams.value.length, name: '已完成', itemStyle: { color: '#e5e7eb' } }
                     ],
                     label: {
                         show: false
@@ -547,6 +627,7 @@ createApp({
         return {
                 exams,
                 currentView,
+                listType,
                 showAddModal,
                 showEditModal,
                 editingExam,
@@ -558,10 +639,17 @@ createApp({
                 calendarViewType,
                 sortedExams,
                 upcomingExams,
+                totalExams,
+                totalHomeworks,
+                urgentExamsOnly,
+                urgentHomeworksOnly,
+                totalExamsAll,
+                totalHomeworksAll,
                 urgentExams,
                 thisWeekExams,
                 calendarDays,
                 weekCalendarDays,
+                pinnedExams,
                 formatDate,
                 getCountdown,
                 getCountdownClass,
@@ -574,6 +662,7 @@ createApp({
                 getExamsCountForDate,
                 getSubjectAbbreviations,
                 getExamsForDate,
+                getRemainingTime,
                 selectDate,
                 previousMonth,
                 nextMonth,
@@ -583,6 +672,7 @@ createApp({
                 saveExam,
                 closeModal,
                 toggleCompleted,
+                togglePinned,
                 showNotification
             };
     }
