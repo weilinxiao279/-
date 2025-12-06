@@ -13,13 +13,42 @@ createApp({
         const currentMonth = ref(new Date().getMonth() + 1);
         const currentYear = ref(new Date().getFullYear());
         
+
+        
+        // 当前视图类型（月视图/周视图）
+        const calendarViewType = ref('month'); // 'month' 或 'week'
+        
+        // 当前周的日期范围
+        const currentWeekStart = ref(new Date());
+        const currentWeekEnd = ref(new Date());
+        
+        // 初始化当前周范围
+        const initCurrentWeek = () => {
+            const today = new Date();
+            const dayOfWeek = today.getDay() === 0 ? 7 : today.getDay(); // 将周日转换为7
+            const start = new Date(today);
+            start.setDate(today.getDate() - dayOfWeek + 1); // 设置为周一
+            const end = new Date(start);
+            end.setDate(start.getDate() + 6); // 设置为周日
+            currentWeekStart.value = start;
+            currentWeekEnd.value = end;
+        };
+        
+        // 初始化周视图
+        initCurrentWeek();
+        
         // 表单数据
         const form = ref({
             subject: '',
             date: '',
             time: '',
             notes: '',
-            type: 'exam' // 'exam' 表示考试，'assignment' 表示作业
+            type: 'exam', // 'exam' 表示考试，'assignment' 表示作业
+            progress: 0,
+            location: {
+                place: '',
+                room: ''
+            }
         });
         
         // 计时器
@@ -56,22 +85,88 @@ createApp({
             });
         });
         
+        // 计算当前月份的日历数据
         const calendarDays = computed(() => {
             const year = currentYear.value;
-            const month = currentMonth.value - 1;
-            const firstDay = new Date(year, month, 1);
-            const lastDay = new Date(year, month + 1, 0);
-            const startDate = new Date(firstDay);
-            startDate.setDate(startDate.getDate() - firstDay.getDay());
+            const month = currentMonth.value - 1; // Vue月份是从0开始的
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const firstDay = new Date(year, month, 1).getDay();
+            const calendar = [];
             
-            const days = [];
-            for (let i = 0; i < 42; i++) {
-                const date = new Date(startDate);
-                date.setDate(startDate.getDate() + i);
-                days.push(date);
+            // 添加上个月的剩余天数
+            for (let i = firstDay - 1; i >= 0; i--) {
+                const day = new Date(year, month, 0).getDate() - i;
+                calendar.push(new Date(year, month - 1, day));
             }
-            return days;
+            
+            // 添加当前月份的天数
+            for (let day = 1; day <= daysInMonth; day++) {
+                calendar.push(new Date(year, month, day));
+            }
+            
+            // 添加下个月的天数，使日历保持完整的6行
+            const remaining = 42 - calendar.length;
+            for (let day = 1; day <= remaining; day++) {
+                calendar.push(new Date(year, month + 1, day));
+            }
+            
+            return calendar;
         });
+        
+        // 计算当前周的日历数据
+        const weekCalendarDays = computed(() => {
+            const week = [];
+            const start = new Date(currentWeekStart.value);
+            
+            for (let i = 0; i < 7; i++) {
+                const day = new Date(start);
+                day.setDate(start.getDate() + i);
+                week.push(day);
+            }
+            
+            return week;
+        });
+        
+        // 切换视图类型（月视图/周视图）
+        const toggleCalendarView = () => {
+            calendarViewType.value = calendarViewType.value === 'month' ? 'week' : 'month';
+        };
+        
+        // 导航到上一个周期（上月或上周）
+        const prevPeriod = () => {
+            if (calendarViewType.value === 'month') {
+                currentMonth.value--;
+                if (currentMonth.value < 0) {
+                    currentMonth.value = 11;
+                    currentYear.value--;
+                }
+            } else {
+                currentWeekStart.value.setDate(currentWeekStart.value.getDate() - 7);
+                currentWeekEnd.value.setDate(currentWeekEnd.value.getDate() - 7);
+            }
+        };
+        
+        // 导航到下一个周期（下月或下周）
+        const nextPeriod = () => {
+            if (calendarViewType.value === 'month') {
+                currentMonth.value++;
+                if (currentMonth.value > 11) {
+                    currentMonth.value = 0;
+                    currentYear.value++;
+                }
+            } else {
+                currentWeekStart.value.setDate(currentWeekStart.value.getDate() + 7);
+                currentWeekEnd.value.setDate(currentWeekEnd.value.getDate() + 7);
+            }
+        };
+        
+        // 跳转到今天
+        const goToToday = () => {
+            const today = new Date();
+            currentMonth.value = today.getMonth();
+            currentYear.value = today.getFullYear();
+            initCurrentWeek();
+        };
         
         // 方法
         const loadExams = () => {
@@ -122,33 +217,41 @@ createApp({
         };
         
         const getCountdownClass = (exam) => {
-            const countdown = getCountdown(exam);
-            if (countdown.isOverdue) return 'bg-red-100 text-red-800';
-            if (countdown.days < 1) return 'bg-red-100 text-red-800';
-            if (countdown.days < 3) return 'bg-orange-100 text-orange-800';
-            if (countdown.days < 7) return 'bg-yellow-100 text-yellow-800';
-            return 'bg-green-100 text-green-800';
+            const examDate = new Date(`${exam.date}T${exam.time}`);
+            const now = new Date();
+            const diffMs = examDate - now;
+            const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+            const diffHours = Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+
+            if (diffMs < 0) return 'text-gray-500';
+            if (diffDays < 1 && diffHours < 24) return 'text-red-600';
+            if (diffDays < 3) return 'text-orange-600';
+            return 'text-green-600';
         };
         
         const getCountdownStatus = (exam) => {
-            const countdown = getCountdown(exam);
-            if (countdown.isOverdue) return '已结束';
-            if (countdown.days < 1) return '紧急';
-            if (countdown.days < 3) return '较急';
-            if (countdown.days < 7) return '临近';
-            return '充足';
+            const examDate = new Date(`${exam.date}T${exam.time}`);
+            const now = new Date();
+            const diffMs = examDate - now;
+            const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+            const diffHours = Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+
+            if (diffMs < 0) return '已过期';
+            if (diffDays > 0) return `距考试 ${diffDays} 天`;
+            if (diffHours > 0) return `距考试 ${diffHours} 小时`;
+            return `即将开始`;
         };
         
         const getProgress = (exam) => {
-            const now = new Date();
-            const examDate = new Date(exam.date);
-            
-            // 假设备考周期为30天
-            const totalDays = 30;
-            const remainingDays = Math.ceil((examDate - now) / (1000 * 60 * 60 * 24));
-            const progress = Math.max(0, Math.min(100, ((totalDays - remainingDays) / totalDays) * 100));
-            
-            return Math.round(progress);
+            // 这里可以根据实际需求从exam对象中获取进度，或通过其他方式计算
+            return exam.progress || 0;
+        };
+        
+        // 获取整体备考进度
+        const getOverallProgress = () => {
+            if (exams.value.length === 0) return 0;
+            const totalProgress = exams.value.reduce((sum, exam) => sum + (exam.progress || 0), 0);
+            return Math.round(totalProgress / exams.value.length);
         };
         
         const isToday = (date) => {
@@ -165,6 +268,23 @@ createApp({
             return exams.value.some(exam => exam.date === dateString);
         };
         
+        const getExamsCountForDate = (date) => {
+            const dateString = date.toISOString().split('T')[0];
+            const examsOnDate = exams.value.filter(exam => exam.date === dateString);
+            return {
+                total: examsOnDate.length,
+                exams: examsOnDate.filter(e => e.type === 'exam').length,
+                assignments: examsOnDate.filter(e => e.type === 'assignment').length
+            };
+        };
+        
+        const getSubjectAbbreviations = (date) => {
+            const dateString = date.toISOString().split('T')[0];
+            const examsOnDate = exams.value.filter(exam => exam.date === dateString);
+            // 只显示前两个科目，取前1-2个字符
+            return examsOnDate.slice(0, 2).map(exam => exam.subject.substring(0, 2));
+        };
+        
         const getExamsForDate = (date) => {
             const dateString = date.toISOString().split('T')[0];
             return exams.value.filter(exam => exam.date === dateString);
@@ -172,6 +292,10 @@ createApp({
         
         const selectDate = (date) => {
             selectedDate.value = date;
+            // 设置表单日期
+            form.value.date = date.toISOString().split('T')[0];
+            // 打开添加考试模态框
+            openAddModal();
         };
         
         const previousMonth = () => {
@@ -204,7 +328,12 @@ createApp({
                 date: exam.date,
                 time: exam.time,
                 notes: exam.notes || '',
-                type: exam.type || 'exam' // 默认为考试
+                type: exam.type || 'exam', // 默认为考试
+                location: {
+                    place: exam.location?.place || '',
+                    room: exam.location?.room || ''
+                }, // 地点信息
+                progress: exam.progress || 0
             };
             showEditModal.value = true;
         };
@@ -215,6 +344,12 @@ createApp({
                 saveExams();
                 showNotification('考试已删除', 'success');
             }
+        };
+        
+        const toggleCompleted = (exam) => {
+            exam.completed = !exam.completed;
+            saveExams();
+            showNotification(exam.completed ? '任务已标记为完成' : '任务已取消完成', 'success');
         };
         
         const saveExam = () => {
@@ -260,8 +395,11 @@ createApp({
                 date: '',
                 time: '',
                 notes: '',
-                type: 'exam' // 默认值为考试
+                type: 'exam', // 默认值为考试
+                location: { place: '', room: '' }, // 地点信息
+                progress: 0
             };
+            editingExam.value = null;
         };
         
         const showNotification = (message, type = 'info') => {
@@ -407,39 +545,45 @@ createApp({
         
         // 返回给模板使用
         return {
-            exams,
-            currentView,
-            showAddModal,
-            showEditModal,
-            editingExam,
-            selectedDate,
-            currentMonth,
-            currentYear,
-            form,
-            weekDays,
-            sortedExams,
-            upcomingExams,
-            urgentExams,
-            thisWeekExams,
-            calendarDays,
-            formatDate,
-            getCountdown,
-            getCountdownClass,
-            getCountdownStatus,
-            getProgress,
-            isToday,
-            isCurrentMonth,
-            hasExamOnDate,
-            getExamsForDate,
-            selectDate,
-            previousMonth,
-            nextMonth,
-            openAddModal,
-            editExam,
-            deleteExam,
-            saveExam,
-            closeModal,
-            showNotification
-        };
+                exams,
+                currentView,
+                showAddModal,
+                showEditModal,
+                editingExam,
+                selectedDate,
+                currentMonth,
+                currentYear,
+                form,
+                weekDays,
+                calendarViewType,
+                sortedExams,
+                upcomingExams,
+                urgentExams,
+                thisWeekExams,
+                calendarDays,
+                weekCalendarDays,
+                formatDate,
+                getCountdown,
+                getCountdownClass,
+                getCountdownStatus,
+                getProgress,
+                getOverallProgress,
+                isToday,
+                isCurrentMonth,
+                hasExamOnDate,
+                getExamsCountForDate,
+                getSubjectAbbreviations,
+                getExamsForDate,
+                selectDate,
+                previousMonth,
+                nextMonth,
+                openAddModal,
+                editExam,
+                deleteExam,
+                saveExam,
+                closeModal,
+                toggleCompleted,
+                showNotification
+            };
     }
 }).mount('#app');
