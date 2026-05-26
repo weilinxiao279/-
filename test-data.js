@@ -64,49 +64,41 @@ const TestDataGenerator = {
         return items;
     },
     
-    // 添加测试数据到本地存储
-    loadTestData: () => {
-        const sampleExams = TestDataGenerator.generateSampleExams();
-        localStorage.setItem('exams', JSON.stringify(sampleExams));
-        console.log('测试数据已加载完成！');
-        console.log(`共添加了 ${sampleExams.length} 个考试安排`);
-        
-        // 显示即将到期的考试
-        const urgentExams = sampleExams.filter(exam => {
-            const examDate = new Date(exam.date);
-            const today = new Date();
-            const diffDays = Math.ceil((examDate - today) / (1000 * 60 * 60 * 24));
-            return diffDays <= 7 && diffDays > 0;
-        });
-        
-        console.log('即将到期的考试（7天内）：');
-        urgentExams.forEach(exam => {
-            const examDate = new Date(exam.date);
-            const today = new Date();
-            const diffDays = Math.ceil((examDate - today) / (1000 * 60 * 60 * 24));
-            console.log(`- ${exam.subject}: ${exam.date} (${diffDays}天后)`);
-        });
-    },
-    
-    // 清除所有数据
-    clearAllData: () => {
-        localStorage.removeItem('exams');
-        console.log('所有考试数据已清除！');
-    },
-    
-    // 显示当前数据状态
-    showDataStatus: () => {
-        const saved = localStorage.getItem('exams');
-        if (saved) {
-            const exams = JSON.parse(saved);
-            console.log(`当前共有 ${exams.length} 个考试安排`);
-            
-            const today = new Date();
-            const upcomingExams = exams.filter(exam => new Date(exam.date) > today);
-            console.log(`其中 ${upcomingExams.length} 个是即将到来的考试`);
-        } else {
-            console.log('当前没有任何考试数据');
+    // 通过 API 加载测试数据
+    loadTestData: async () => {
+        const items = TestDataGenerator.generateSampleExams();
+        for (const item of items) {
+            try {
+                await API.createExam({
+                    subject: item.subject, date: item.date, time: item.time,
+                    type: item.type, notes: item.notes || '', progress: 0, pinned: false,
+                    location_place: '', location_room: '',
+                });
+            } catch (e) { console.error('加载失败:', item.subject, e); }
         }
+        console.log(`已加载 ${items.length} 条测试数据`);
+        location.reload();
+    },
+
+    // 清除所有数据
+    clearAllData: async () => {
+        if (!confirm('确定清除所有数据？')) return;
+        try {
+            const exams = await API.getExams();
+            for (const e of exams) await API.deleteExam(e.id);
+            console.log('所有数据已清除');
+            location.reload();
+        } catch (e) { console.error('清除失败', e); }
+    },
+
+    // 显示当前数据状态
+    showDataStatus: async () => {
+        try {
+            const exams = await API.getExams();
+            console.log(`当前共 ${exams.length} 项安排`);
+            console.log(`考试: ${exams.filter(e => e.type === 'exam').length} 项`);
+            console.log(`作业: ${exams.filter(e => e.type === 'assignment').length} 项`);
+        } catch (e) { console.error('获取数据失败', e); }
     }
 };
 

@@ -6,13 +6,49 @@ createApp({
         // 响应式数据
         const exams = ref([]);
         const currentView = ref('list');
-        const listType = ref('all'); // 添加列表类型：all, exam, homework
+        const listType = ref('all');
         const showAddModal = ref(false);
         const showEditModal = ref(false);
         const editingExam = ref(null);
         const selectedDate = ref(null);
         const currentMonth = ref(new Date().getMonth() + 1);
         const currentYear = ref(new Date().getFullYear());
+
+        // ── 认证状态 ──
+        const user = ref(JSON.parse(localStorage.getItem('user') || 'null'));
+        const token = ref(localStorage.getItem('token') || '');
+        const showLoginModal = ref(false);
+        const loginForm = ref({ username: '', password: '', isRegister: false });
+        const loginError = ref('');
+        const isAuthenticated = computed(() => !!token.value);
+
+        const login = async () => {
+            try {
+                loginError.value = '';
+                const fn = loginForm.value.isRegister ? API.register : API.login;
+                const res = await fn.call(API, loginForm.value.username, loginForm.value.password);
+                token.value = res.token;
+                user.value = res.user;
+                localStorage.setItem('token', res.token);
+                localStorage.setItem('user', JSON.stringify(res.user));
+                loginForm.value.password = '';
+                await loadExams();
+            } catch (e) { loginError.value = e.message; }
+        };
+
+        const logout = () => {
+            token.value = '';
+            user.value = null;
+            exams.value = [];
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+        };
+
+        const checkAuth = async () => {
+            if (!token.value) return;
+            try { const res = await API.me(); user.value = res.user; localStorage.setItem('user', JSON.stringify(res.user)); await loadExams(); }
+            catch { logout(); }
+        };
         
 
         
@@ -219,24 +255,10 @@ createApp({
         };
         
         // 方法
-        const loadExams = () => {
-            try {
-                const saved = localStorage.getItem('exams');
-                if (saved) {
-                    exams.value = JSON.parse(saved);
-                }
-            } catch (error) {
-                console.error('加载考试数据失败:', error);
-                exams.value = [];
-            }
-        };
-        
-        const saveExams = () => {
-            try {
-                localStorage.setItem('exams', JSON.stringify(exams.value));
-            } catch (error) {
-                console.error('保存考试数据失败:', error);
-            }
+        const loadExams = async () => {
+            if (!token.value) return;
+            try { exams.value = await API.getExams(); }
+            catch { exams.value = []; }
         };
         
         const formatDate = (dateString) => {
@@ -411,54 +433,60 @@ createApp({
             showEditModal.value = true;
         };
         
-        const deleteExam = (exam) => {
+        const deleteExam = async (exam) => {
             if (confirm(`确定要删除"${exam.subject}"的考试安排吗？`)) {
-                exams.value = exams.value.filter(e => e.id !== exam.id);
-                saveExams();
-                showNotification('考试已删除', 'success');
+                try {
+                    await API.deleteExam(exam.id);
+                    exams.value = exams.value.filter(e => e.id !== exam.id);
+                    showNotification('考试已删除', 'success');
+                } catch (e) { showNotification('删除失败', 'error'); }
             }
         };
-        
-        const toggleCompleted = (exam) => {
-            exam.completed = !exam.completed;
-            saveExams();
-            showNotification(exam.completed ? '任务已标记为完成' : '任务已取消完成', 'success');
+
+        const toggleCompleted = async (exam) => {
+            try {
+                const updated = await API.toggleCompleted(exam.id);
+                const idx = exams.value.findIndex(e => e.id === exam.id);
+                if (idx !== -1) exams.value[idx] = updated;
+                showNotification(updated.completed ? '任务已标记为完成' : '任务已取消完成', 'success');
+            } catch (e) { showNotification('操作失败', 'error'); }
+        };
+
+        const togglePinned = async (exam) => {
+            try {
+                const updated = await API.togglePinned(exam.id);
+                const idx = exams.value.findIndex(e => e.id === exam.id);
+                if (idx !== -1) exams.value[idx] = updated;
+                showNotification(updated.pinned ? '已顶置' : '已取消顶置', 'success');
+            } catch (e) { showNotification('操作失败', 'error'); }
         };
         
-        const togglePinned = (exam) => {
-            exam.pinned = !exam.pinned;
-            saveExams();
-            showNotification(exam.pinned ? '已顶置' : '已取消顶置', 'success');
-        };
-        
-        const saveExam = () => {
+        const formToApi = (f) => ({
+            subject: f.subject, date: f.date, time: f.time, type: f.type,
+            progress: f.progress, notes: f.notes || '',
+            pinned: f.pinned || false, completed: f.completed || false,
+            location_place: f.location?.place || '',
+            location_room: f.location?.room || '',
+        });
+
+        const saveExam = async () => {
             if (!form.value.subject || !form.value.date || !form.value.time) {
                 showNotification('请填写完整信息', 'error');
                 return;
             }
-            
-            if (showEditModal.value && editingExam.value) {
-                // 编辑现有考试/作业
-                const index = exams.value.findIndex(e => e.id === editingExam.value.id);
-                if (index !== -1) {
-                    exams.value[index] = {
-                        ...editingExam.value,
-                        ...form.value
-                    };
+            try {
+                if (showEditModal.value && editingExam.value) {
+                    const updated = await API.updateExam(editingExam.value.id, formToApi(form.value));
+                    const idx = exams.value.findIndex(e => e.id === editingExam.value.id);
+                    if (idx !== -1) exams.value[idx] = updated;
+                    showNotification(form.value.type === 'exam' ? '考试信息已更新' : '作业信息已更新', 'success');
+                } else {
+                    const created = await API.createExam(formToApi(form.value));
+                    exams.value.push(created);
+                    showNotification(form.value.type === 'exam' ? '考试已添加' : '作业已添加', 'success');
                 }
-                showNotification(form.value.type === 'exam' ? '考试信息已更新' : '作业信息已更新', 'success');
-            } else {
-                // 添加新考试/作业
-                const newItem = {
-                    id: Date.now().toString(),
-                    ...form.value
-                };
-                exams.value.push(newItem);
-                showNotification(form.value.type === 'exam' ? '考试已添加' : '作业已添加', 'success');
-            }
-            
-            saveExams();
-            closeModal();
+                closeModal();
+            } catch (e) { showNotification(e.message, 'error'); }
         };
         
         const closeModal = () => {
@@ -594,21 +622,15 @@ createApp({
         
         // 生命周期
         onMounted(() => {
-            loadExams();
+            checkAuth();
             startCountdown();
-            
-            // 延迟初始化图表和动画
             nextTick(() => {
                 setTimeout(() => {
                     initProgressChart();
                     initAnimations();
                 }, 500);
             });
-            
-            // 每分钟更新一次图表
-            setInterval(() => {
-                initProgressChart();
-            }, 60000);
+            setInterval(() => { initProgressChart(); }, 60000);
         });
         
         onUnmounted(() => {
@@ -617,15 +639,13 @@ createApp({
         
         // 监听数据变化
         watch(exams, () => {
-            saveExams();
-            nextTick(() => {
-                initProgressChart();
-            });
+            nextTick(() => { initProgressChart(); });
         }, { deep: true });
         
         // 返回给模板使用
         return {
                 exams,
+                user, isAuthenticated, loginForm, loginError, login, logout,
                 currentView,
                 listType,
                 showAddModal,
