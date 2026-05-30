@@ -18,6 +18,8 @@ class User(Base):
     username = Column(String, unique=True, nullable=False, index=True)
     password = Column(String, nullable=False)
     display_name = Column(String, default="")
+    avatar = Column(String, default="blue")
+    major = Column(String, default="")
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
@@ -43,6 +45,14 @@ class Exam(Base):
         CheckConstraint("type IN ('exam', 'assignment')"),
         CheckConstraint("progress >= 0 AND progress <= 100"),
     )
+
+
+class Location(Base):
+    __tablename__ = "locations"
+
+    id = Column(String, primary_key=True)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False)
+    name = Column(String, nullable=False)
 
 
 def init_db():

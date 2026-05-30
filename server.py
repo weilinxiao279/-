@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from database import init_db, get_db, User, Exam
+from database import init_db, get_db, User, Exam, Location
 from auth import hash_password, verify_password, create_token, decode_token
 
 app = FastAPI()
@@ -19,6 +19,8 @@ app = FastAPI()
 class RegisterRequest(BaseModel):
     username: str
     password: str
+    avatar: str = "blue"
+    major: str = ""
 
 
 class LoginRequest(BaseModel):
@@ -53,6 +55,16 @@ class ExamUpdate(BaseModel):
 
 
 # ── helper ────────────────────────────────────────────────────────
+
+def user_to_dict(u: User) -> dict:
+    return {
+        "id": u.id,
+        "username": u.username,
+        "display_name": u.display_name,
+        "avatar": u.avatar or "blue",
+        "major": u.major or "",
+    }
+
 
 def exam_to_dict(e: Exam) -> dict:
     return {
@@ -107,10 +119,12 @@ def register(body: RegisterRequest, db: Session = Depends(get_db)):
         username=body.username.strip(),
         password=hash_password(body.password),
         display_name=body.username.strip(),
+        avatar=body.avatar or "blue",
+        major=body.major or "",
     )
     db.add(user)
     db.commit()
-    return {"token": create_token(user.id), "user": {"id": user.id, "username": user.username, "display_name": user.display_name}}
+    return {"token": create_token(user.id), "user": user_to_dict(user)}
 
 
 @app.post("/api/auth/login")
@@ -118,12 +132,24 @@ def login(body: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.username == body.username.strip()).first()
     if not user or not verify_password(body.password, user.password):
         raise HTTPException(status_code=401, detail="用户名或密码错误")
-    return {"token": create_token(user.id), "user": {"id": user.id, "username": user.username, "display_name": user.display_name}}
+    return {"token": create_token(user.id), "user": user_to_dict(user)}
 
 
 @app.get("/api/auth/me")
 def me(current_user: User = Depends(get_current_user)):
-    return {"user": {"id": current_user.id, "username": current_user.username, "display_name": current_user.display_name}}
+    return {"user": user_to_dict(current_user)}
+
+
+@app.patch("/api/auth/profile")
+def update_profile(body: dict, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if "avatar" in body:
+        current_user.avatar = body["avatar"]
+    if "major" in body:
+        current_user.major = body["major"]
+    if "display_name" in body:
+        current_user.display_name = body["display_name"]
+    db.commit()
+    return {"user": user_to_dict(current_user)}
 
 
 # ── exam routes ───────────────────────────────────────────────────
@@ -214,6 +240,42 @@ def delete_exam(exam_id: str, current_user: User = Depends(get_current_user), db
     db.delete(exam)
     db.commit()
     return {"message": "已删除", "id": exam_id}
+
+
+# ── location routes ────────────────────────────────────────────────
+
+class LocationBody(BaseModel):
+    name: str
+
+
+@app.get("/api/locations")
+def list_locations(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    locs = db.query(Location).filter(Location.user_id == current_user.id).order_by(Location.name).all()
+    return [{"id": l.id, "name": l.name} for l in locs]
+
+
+@app.post("/api/locations")
+def create_location(body: LocationBody, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="地点名称不能为空")
+    existing = db.query(Location).filter(Location.user_id == current_user.id, Location.name == name).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="该地点已存在")
+    loc = Location(id=str(uuid.uuid4()), user_id=current_user.id, name=name)
+    db.add(loc)
+    db.commit()
+    return {"id": loc.id, "name": loc.name}
+
+
+@app.delete("/api/locations/{loc_id}")
+def delete_location(loc_id: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    loc = db.query(Location).filter(Location.id == loc_id, Location.user_id == current_user.id).first()
+    if not loc:
+        raise HTTPException(status_code=404, detail="地点不存在")
+    db.delete(loc)
+    db.commit()
+    return {"message": "已删除", "id": loc_id}
 
 
 # ── static files ──────────────────────────────────────────────────

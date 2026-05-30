@@ -18,21 +18,27 @@ createApp({
         const user = ref(JSON.parse(localStorage.getItem('user') || 'null'));
         const token = ref(localStorage.getItem('token') || '');
         const showLoginModal = ref(false);
-        const loginForm = ref({ username: '', password: '', isRegister: false });
+        const loginForm = ref({ username: '', password: '', isRegister: false, avatar: 'blue', major: '' });
         const loginError = ref('');
         const isAuthenticated = computed(() => !!token.value);
 
         const login = async () => {
             try {
                 loginError.value = '';
-                const fn = loginForm.value.isRegister ? API.register : API.login;
-                const res = await fn.call(API, loginForm.value.username, loginForm.value.password);
-                token.value = res.token;
-                user.value = res.user;
-                localStorage.setItem('token', res.token);
-                localStorage.setItem('user', JSON.stringify(res.user));
+                if (loginForm.value.isRegister) {
+                    const res = await API.register(loginForm.value.username, loginForm.value.password, loginForm.value.avatar, loginForm.value.major);
+                    token.value = res.token;
+                    user.value = res.user;
+                } else {
+                    const res = await API.login(loginForm.value.username, loginForm.value.password);
+                    token.value = res.token;
+                    user.value = res.user;
+                }
+                localStorage.setItem('token', token.value);
+                localStorage.setItem('user', JSON.stringify(user.value));
                 loginForm.value.password = '';
                 await loadExams();
+                await loadLocations();
             } catch (e) { loginError.value = e.message; }
         };
 
@@ -40,13 +46,14 @@ createApp({
             token.value = '';
             user.value = null;
             exams.value = [];
+            locations.value = [];
             localStorage.removeItem('token');
             localStorage.removeItem('user');
         };
 
         const checkAuth = async () => {
             if (!token.value) return;
-            try { const res = await API.me(); user.value = res.user; localStorage.setItem('user', JSON.stringify(res.user)); await loadExams(); }
+            try { const res = await API.me(); user.value = res.user; localStorage.setItem('user', JSON.stringify(res.user)); await loadExams(); await loadLocations(); }
             catch { logout(); }
         };
         
@@ -255,6 +262,43 @@ createApp({
         };
         
         // 方法
+        // ── 地点 ──
+        const locations = ref([]);
+        const newLocationName = ref('');
+        const managingLocations = ref(false);
+        const roomInput = ref(null);
+
+        const selectLocation = (name) => {
+            form.value.location.place = (form.value.location.place === name ? '' : name);
+            nextTick(() => { roomInput.value?.focus(); });
+        };
+
+        const loadLocations = async () => {
+            if (!token.value) return;
+            try { locations.value = await API.getLocations(); }
+            catch { locations.value = []; }
+        };
+
+        const addLocation = async () => {
+            const name = newLocationName.value.trim();
+            if (!name) return;
+            try {
+                const loc = await API.createLocation(name);
+                locations.value.push(loc);
+                newLocationName.value = '';
+            } catch (e) { showNotification(e.message || '添加失败', 'error'); }
+        };
+
+        const deleteLocation = async (id) => {
+            try {
+                await API.deleteLocation(id);
+                locations.value = locations.value.filter(l => l.id !== id);
+                if (form.value.location.place === locations.value.find(l => l.id === id)?.name) {
+                    form.value.location.place = '';
+                }
+            } catch (e) { showNotification(e.message || '删除失败', 'error'); }
+        };
+
         const loadExams = async () => {
             if (!token.value) return;
             try { exams.value = await API.getExams(); }
@@ -412,6 +456,9 @@ createApp({
         
         const openAddModal = () => {
             resetForm();
+            importMode.value = false;
+            jsonInput.value = '';
+            aiResponse.value = '';
             showAddModal.value = true;
         };
         
@@ -508,6 +555,68 @@ createApp({
                 pinned: false
             };
             editingExam.value = null;
+        };
+
+        // ── JSON 导入 ──
+        const importMode = ref(false);
+        const jsonInput = ref('');
+        const aiResponse = ref('');
+
+        const SYSTEM_PROMPT = `请将以下考试/作业信息转换为严格的JSON格式，只输出JSON数组，不要任何其他文字说明。输出格式：\n[\n  { "subject": "科目", "date": "YYYY-MM-DD", "time": "HH:MM", "type": "exam或assignment", "location_place": "", "location_room": "", "progress": 0, "notes": "" }\n]`;
+
+        const fullPrompt = computed(() => {
+            if (!jsonInput.value.trim()) return SYSTEM_PROMPT;
+            return SYSTEM_PROMPT + '\n\n用户输入：\n' + jsonInput.value;
+        });
+
+        const switchToForm = () => { importMode.value = false; };
+        const switchToJson = () => { importMode.value = true; };
+        const setJsonMode = (mode) => { importMode.value = mode; };
+
+        const copyPrompt = async () => {
+            try {
+                await navigator.clipboard.writeText(fullPrompt.value);
+                showNotification('提示词已复制', 'success');
+            } catch {
+                const el = document.getElementById('generatedPrompt');
+                if (el) { el.select(); document.execCommand('copy'); showNotification('提示词已复制', 'success'); }
+                else { showNotification('复制失败，请手动选择复制', 'error'); }
+            }
+        };
+
+        const pasteResponse = async () => {
+            try {
+                const text = await navigator.clipboard.readText();
+                aiResponse.value = text;
+                showNotification('已粘贴', 'success');
+            } catch {
+                showNotification('无法读取剪贴板，请手动粘贴', 'error');
+            }
+        };
+
+        const importJson = async () => {
+            try {
+                const items = JSON.parse(aiResponse.value);
+                if (!Array.isArray(items)) throw new Error('需要JSON数组格式');
+                let count = 0;
+                for (const item of items) {
+                    if (!item.subject || !item.date || !item.time) continue;
+                    await API.createExam({
+                        subject: item.subject, date: item.date, time: item.time,
+                        type: item.type || 'exam',
+                        location_place: item.location_place || '',
+                        location_room: item.location_room || '',
+                        progress: item.progress || 0, notes: item.notes || '',
+                        pinned: false, completed: false,
+                    });
+                    count++;
+                }
+                showNotification(`成功导入 ${count} 项`, 'success');
+                await loadExams();
+                closeModal();
+            } catch (e) {
+                showNotification('导入失败：' + (e.message || '格式错误'), 'error');
+            }
         };
         
         const showNotification = (message, type = 'info') => {
@@ -641,7 +750,21 @@ createApp({
         watch(exams, () => {
             nextTick(() => { initProgressChart(); });
         }, { deep: true });
-        
+
+        // ── 头像 ──
+        const avatarColors = [
+            { name: 'blue', bg: 'bg-blue-500' },
+            { name: 'green', bg: 'bg-emerald-500' },
+            { name: 'purple', bg: 'bg-violet-500' },
+            { name: 'orange', bg: 'bg-amber-500' },
+            { name: 'pink', bg: 'bg-pink-500' },
+            { name: 'teal', bg: 'bg-cyan-500' },
+            { name: 'red', bg: 'bg-red-500' },
+            { name: 'gray', bg: 'bg-gray-600' },
+        ];
+        const avatarColorMap = Object.fromEntries(avatarColors.map(c => [c.name, c.bg]));
+        const getAvatarBg = (color) => avatarColorMap[color] || 'bg-blue-500';
+
         // 返回给模板使用
         return {
                 exams,
@@ -670,6 +793,21 @@ createApp({
                 calendarDays,
                 weekCalendarDays,
                 pinnedExams,
+                locations,
+                newLocationName,
+                managingLocations,
+                roomInput,
+                selectLocation,
+                addLocation,
+                deleteLocation,
+                importMode,
+                setJsonMode,
+                jsonInput,
+                fullPrompt,
+                aiResponse,
+                copyPrompt,
+                pasteResponse,
+                importJson,
                 formatDate,
                 getCountdown,
                 getCountdownClass,
@@ -693,7 +831,9 @@ createApp({
                 closeModal,
                 toggleCompleted,
                 togglePinned,
-                showNotification
+                showNotification,
+                avatarColors,
+                getAvatarBg
             };
     }
 }).mount('#app');

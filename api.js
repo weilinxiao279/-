@@ -34,6 +34,12 @@ const API = {
 
   // auth
   login(username, password)   { return this.request('POST', '/auth/login', { username, password }); },
-  register(username, password){ return this.request('POST', '/auth/register', { username, password }); },
+  register(username, password, avatar, major){ return this.request('POST', '/auth/register', { username, password, avatar, major }); },
   me()                        { return this.request('GET', '/auth/me'); },
+  updateProfile(data)         { return this.request('PATCH', '/auth/profile', data); },
+
+  // locations
+  getLocations()              { return this.request('GET', '/locations'); },
+  createLocation(name)        { return this.request('POST', '/locations', { name }); },
+  deleteLocation(id)          { return this.request('DELETE', `/locations/${id}`); },
 };

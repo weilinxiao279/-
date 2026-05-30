@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>期末备考助手 - 智能管理你的考试时间</title>
+    <script>console.log('Vue version:', Vue?.version);</script>
     
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -134,7 +135,7 @@
                         <button @click="loginForm.isRegister=false; loginError=''"
                             class="flex-1 py-1.5 text-sm font-medium rounded-md transition-colors"
                             :class="!loginForm.isRegister ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500'">登录</button>
-                        <button @click="loginForm.isRegister=true; loginError=''"
+                        <button @click="loginForm.isRegister=true; loginError=''; loginForm.avatar='blue'; loginForm.major=''"
                             class="flex-1 py-1.5 text-sm font-medium rounded-md transition-colors"
                             :class="loginForm.isRegister ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500'">注册</button>
                     </div>
@@ -143,6 +144,24 @@
                             class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm">
                         <input v-model="loginForm.password" type="password" placeholder="密码（至少 4 位）"
                             class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm">
+
+                        <!-- 注册附加信息 -->
+                        <template v-if="loginForm.isRegister">
+                            <input v-model="loginForm.major" type="text" placeholder="专业（如：计算机科学与技术）"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm">
+                            <div>
+                                <label class="block text-xs text-gray-500 mb-1.5">选择头像</label>
+                                <div class="flex gap-2">
+                                    <div v-for="color in avatarColors" :key="color.name"
+                                         @click="loginForm.avatar = color.name"
+                                         class="w-8 h-8 rounded-full cursor-pointer flex items-center justify-center text-white text-xs font-medium transition-all"
+                                         :class="[color.bg, loginForm.avatar === color.name ? 'ring-2 ring-offset-2 ring-blue-500' : 'hover:ring-2 hover:ring-offset-1 hover:ring-gray-300']">
+                                        {{ loginForm.username ? loginForm.username.charAt(0).toUpperCase() : '?' }}
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
                         <p v-if="loginError" class="text-xs text-red-500">{{ loginError }}</p>
                         <button type="submit"
                             class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg font-medium transition-colors text-sm">
@@ -157,15 +176,15 @@
         <!-- 导航栏 -->
         <nav class="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-40">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div class="flex justify-between items-center h-16">
-                    <div class="flex items-center space-x-3">
-                        <img src="resources/study-icon.png" alt="Study Icon" class="w-8 h-8">
-                        <h1 class="text-xl font-serif font-bold text-gray-900">期末备考助手</h1>
+                <div class="flex justify-between items-center h-14">
+                    <div class="flex items-center space-x-2">
+                        <img src="resources/study-icon.png" alt="Study Icon" class="w-6 h-6">
+                        <h1 class="text-lg font-serif font-bold text-gray-900">期末备考助手</h1>
                     </div>
                     
                     <div class="flex items-center space-x-4">
-                        <button @click="showAddModal = true" 
-                                class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium ripple transition-colors">
+                        <button @click="showAddModal = true"
+                                class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg font-medium ripple transition-colors">
                             <span class="hidden sm:inline">添加考试</span>
                             <span class="sm:hidden">+</span>
                         </button>
@@ -192,7 +211,16 @@
                                 日历
                             </button>
                         </div>
-                        <span class="text-sm text-gray-500 hidden sm:inline">{{ user?.display_name || user?.username }}</span>
+                        <div class="flex items-center space-x-2 hidden sm:flex">
+                            <div class="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-medium"
+                                 :class="getAvatarBg(user?.avatar)">
+                                {{ (user?.display_name || user?.username || '?').charAt(0).toUpperCase() }}
+                            </div>
+                            <div class="flex flex-col leading-tight">
+                                <span class="text-sm font-medium text-gray-700">{{ user?.display_name || user?.username }}</span>
+                                <span v-if="user?.major" class="text-xs text-gray-400">{{ user.major }}</span>
+                            </div>
+                        </div>
                         <button @click="logout" class="text-sm text-gray-400 hover:text-gray-600 transition-colors">退出</button>
                     </div>
                 </div>
@@ -215,8 +243,8 @@
                         <div class="text-xs font-medium text-gray-800 truncate" :title="exam.subject">
                             {{ exam.subject }}
                         </div>
-                        <button @click="togglePinned(exam)" class="text-red-500 hover:text-red-600 hover:bg-red-50 p-2 h-8 rounded-lg border border-red-200 transition-all duration-200 transform hover:scale-105 flex items-center justify-center">
-                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                        <button @click="togglePinned(exam)" class="text-red-500 hover:text-red-600 hover:bg-red-50 p-1 h-6 rounded border border-red-200 transition-all flex items-center justify-center">
+                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                                 <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"></path>
                             </svg>
                         </button>
@@ -229,26 +257,26 @@
         </div>
 
         <!-- 英雄区域 -->
-        <div class="relative bg-gradient-to-r from-blue-600 to-blue-800 text-white py-12 overflow-hidden">
+        <div class="relative bg-gradient-to-r from-blue-600 to-blue-800 text-white py-5 overflow-hidden">
             <div class="absolute inset-0 bg-black opacity-20"></div>
-            <img src="resources/hero-bg.jpg" alt="Study Background" 
-                 class="absolute inset-0 w-full h-full object-cover opacity-30">
-            
+            <img src="resources/hero-bg.jpg" alt="Study Background"
+                 class="absolute inset-0 w-full h-full object-cover opacity-20">
+
             <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-                <h2 class="text-3xl md:text-4xl font-serif font-bold mb-4">
+                <h2 class="text-xl md:text-2xl font-serif font-bold mb-2">
                     高效备考，从容应考
                 </h2>
-                <p class="text-lg md:text-xl text-blue-100 mb-6 max-w-2xl mx-auto">
+                <p class="text-sm md:text-base text-blue-100 mb-3 max-w-2xl mx-auto">
                     智能管理考试时间，科学规划复习进度，让每一分钟都发挥最大价值
                 </p>
-                <div class="flex flex-wrap justify-center gap-4 text-sm">
-                    <div class="bg-white bg-opacity-20 rounded-lg px-4 py-2">
+                <div class="flex flex-wrap justify-center gap-2 text-xs">
+                    <div class="bg-white bg-opacity-20 rounded-lg px-3 py-1">
                         <span class="font-semibold">{{ exams.length }}</span> 个考试
                     </div>
-                    <div class="bg-white bg-opacity-20 rounded-lg px-4 py-2">
+                    <div class="bg-white bg-opacity-20 rounded-lg px-3 py-1">
                         <span class="font-semibold">{{ upcomingExams.length }}</span> 个即将到来
                     </div>
-                    <div class="bg-white bg-opacity-20 rounded-lg px-4 py-2">
+                    <div class="bg-white bg-opacity-20 rounded-lg px-3 py-1">
                         <span class="font-semibold">{{ urgentExams.length }}</span> 个紧急备考
                     </div>
                 </div>
@@ -256,14 +284,14 @@
         </div>
 
         <!-- 主要内容区域 -->
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 
                 <!-- 考试列表 -->
                 <div class="lg:col-span-2" v-if="currentView === 'list'">
-                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-                        <div class="flex items-center justify-between mb-6">
-                            <h3 class="text-xl font-serif font-bold text-gray-900">
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-lg font-serif font-bold text-gray-900">
                                 {{ listType === 'all' ? '全部列表' : listType === 'exam' ? '考试列表' : '作业列表' }}
                             </h3>
                             <div class="flex items-center space-x-2 text-sm text-gray-500">
@@ -294,15 +322,15 @@
                         </div>
                         
                         <!-- 考试卡片列表 -->
-                        <div v-else class="space-y-4">
-                            <div v-for="(exam, index) in sortedExams" 
-                                 :key="exam.id" 
+                        <div v-else class="space-y-1.5">
+                            <div v-for="(exam, index) in sortedExams"
+                                 :key="exam.id"
                                  :style="{ 'animation-delay': `${index * 0.1}s` }"
                                  :class="[
-                                     'exam-card', 
-                                     'rounded-lg', 
-                                     'p-3', 
-                                     'border-2', 
+                                     'exam-card',
+                                     'rounded-lg',
+                                     'p-1.5',
+                                     'border',
                                      'transition-all', 
                                      'duration-300', 
                                      'hover:translate-y-[-2px]', 
@@ -325,14 +353,14 @@
                                  @click="editExam(exam)">
                                  
                                 <!-- 考试信息 -->
-                                <div class="flex items-start justify-between mb-2">
+                                <div class="flex items-start justify-between mb-1">
                                     <div class="flex-1">
-                                        <div class="flex items-center gap-2 mb-1">
-                                            <h4 class="text-base font-semibold text-gray-900">{{ exam.subject }}</h4>
-                                            <span v-if="exam.type === 'assignment'" class="text-xs bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full">作业</span>
-                                            <span v-else class="text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">考试</span>
+                                        <div class="flex items-center gap-1 mb-0.5">
+                                            <h4 class="text-xs font-semibold text-gray-900">{{ exam.subject }}</h4>
+                                            <span v-if="exam.type === 'assignment'" class="text-xs bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded-full">作业</span>
+                                            <span v-else class="text-xs bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded-full">考试</span>
                                         </div>
-                                        <div class="flex items-center space-x-3 text-xs text-gray-600">
+                                        <div class="flex items-center space-x-1.5 text-xs text-gray-600">
                                             <span class="flex items-center">
                                                 <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
@@ -355,23 +383,23 @@
                                                 {{ exam.location.room }}
                                             </span>
                                         </div>
-                                        <p v-if="exam.notes" class="text-xs text-gray-500 mt-1 truncate">{{ exam.notes }}</p>
+                                        <p v-if="exam.notes" class="text-xs text-gray-500 mt-0.5 truncate">{{ exam.notes }}</p>
                                     </div>
                                     
                                     <!-- 操作按钮 -->
-                                    <div class="flex items-center space-x-1 ml-2">
-                                        <button @click.stop="toggleCompleted(exam)" 
-                                                :class="['p-2', 'rounded-md', 'transition-all', 'duration-300', 'border', 'border-gray-200', 'font-medium', 'text-sm',
+                                    <div class="flex items-center space-x-0.5 ml-1.5">
+                                        <button @click.stop="toggleCompleted(exam)"
+                                                :class="['px-2 py-1', 'rounded', 'transition-all', 'duration-300', 'border', 'border-gray-200', 'font-medium', 'text-xs',
                                                         exam.completed ? 'bg-green-100 text-green-700 border-green-300 hover:bg-green-200' : 'bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200']">
                                             {{ exam.completed ? '已完成' : '标记完成' }}
                                         </button>
-                                        <button @click.stop="togglePinned(exam)" 
-                                                :class="['flex items-center space-x-1', 'p-2', 'rounded-md', 'transition-all', 'duration-300', 'border', 'border-gray-200', 'font-medium', 'text-sm',
+                                        <button @click.stop="togglePinned(exam)"
+                                                :class="['flex items-center space-x-1', 'px-2 py-1', 'rounded', 'transition-all', 'duration-300', 'border', 'border-gray-200', 'font-medium', 'text-xs',
                                                         exam.pinned ? 'text-yellow-600 bg-yellow-100 border-yellow-300' : 'text-gray-600 hover:text-yellow-600 hover:bg-yellow-50']">
-                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path>
                                             </svg>
-                                            <span>{{ exam.pinned ? '取消顶置' : '顶置' }}</span>
+                                            <span class="text-xs">{{ exam.pinned ? '取消顶置' : '顶置' }}</span>
                                         </button>
                                         <button @click.stop="editExam(exam)" 
                                                 class="p-1 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors">
@@ -389,7 +417,7 @@
                                 </div>
                                 
                                 <!-- 倒计时 -->
-                                <div class="bg-white rounded-md p-2 border border-gray-200">
+                                <div class="bg-white rounded-md p-1.5 border border-gray-200">
                                     <div class="flex items-center justify-between mb-1">
                                         <span class="text-xs font-medium text-gray-700">{{ exam.type === 'assignment' ? '距离截止' : '距离考试' }}还有</span>
                                         <span :class="getCountdownClass(exam)" 
@@ -398,33 +426,33 @@
                                         </span>
                                     </div>
                                     
-                                    <div class="grid grid-cols-4 gap-1 text-center">
+                                    <div class="grid grid-cols-4 gap-0.5 text-center">
                                         <div class="countdown-digit bg-gray-100 rounded-md p-1">
-                                            <div class="text-lg font-bold text-gray-900">{{ getCountdown(exam).days }}</div>
+                                            <div class="text-base font-bold text-gray-900">{{ getCountdown(exam).days }}</div>
                                             <div class="text-xs text-gray-500">天</div>
                                         </div>
                                         <div class="countdown-digit bg-gray-100 rounded-md p-1">
-                                            <div class="text-lg font-bold text-gray-900">{{ getCountdown(exam).hours }}</div>
+                                            <div class="text-base font-bold text-gray-900">{{ getCountdown(exam).hours }}</div>
                                             <div class="text-xs text-gray-500">时</div>
                                         </div>
                                         <div class="countdown-digit bg-gray-100 rounded-md p-1">
-                                            <div class="text-lg font-bold text-gray-900">{{ getCountdown(exam).minutes }}</div>
+                                            <div class="text-base font-bold text-gray-900">{{ getCountdown(exam).minutes }}</div>
                                             <div class="text-xs text-gray-500">分</div>
                                         </div>
                                         <div class="countdown-digit bg-gray-100 rounded-md p-1">
-                                            <div class="text-lg font-bold text-gray-900">{{ getCountdown(exam).seconds }}</div>
+                                            <div class="text-base font-bold text-gray-900">{{ getCountdown(exam).seconds }}</div>
                                             <div class="text-xs text-gray-500">秒</div>
                                         </div>
                                     </div>
                                     
                                     <!-- 进度条 -->
-                                    <div class="mt-2">
+                                    <div class="mt-1.5">
                                         <div class="flex items-center justify-between text-xs text-gray-500 mb-0.5">
                                             <span>准备进度</span>
                                             <span>{{ getProgress(exam) }}%</span>
                                         </div>
-                                        <div class="w-full bg-gray-200 rounded-full h-1.5">
-                                            <div class="progress-bar rounded-full h-1.5" 
+                                        <div class="w-full bg-gray-200 rounded-full h-1">
+                                            <div class="progress-bar rounded-full h-1"
                                                  :class="exam.type === 'exam' ? 'bg-blue-500' : 'bg-purple-500'"
                                                  :style="{ width: getProgress(exam) + '%' }"></div>
                                         </div>
@@ -437,9 +465,9 @@
                 
                 <!-- 日历视图 -->
                 <div class="lg:col-span-2" v-if="currentView === 'calendar'">
-                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-                        <div class="flex items-center justify-between mb-6">
-                            <h3 class="text-xl font-serif font-bold text-gray-900">考试日历</h3>
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-lg font-serif font-bold text-gray-900">考试日历</h3>
                             <div class="flex items-center space-x-2">
                                 <button @click="previousMonth" 
                                         class="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">
@@ -506,33 +534,33 @@
                 <!-- 侧边栏 -->
                 <div class="lg:col-span-1">
                     <!-- 快速统计 -->
-                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6">
-                        <h3 class="text-lg font-serif font-bold text-gray-900 mb-4">备考统计</h3>
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-4">
+                        <h3 class="text-base font-serif font-bold text-gray-900 mb-3">备考统计</h3>
                         
                         <div class="space-y-4">
                             <div class="flex items-center justify-between">
                                 <span class="text-gray-600">总考试和作业数</span>
-                                <span class="text-2xl font-bold text-blue-600">{{ exams.length }}</span>
+                                <span class="text-xl font-bold text-blue-600">{{ exams.length }}</span>
                             </div>
                             
                             <div class="flex items-center justify-between">
                                 <span class="text-gray-600">考试数</span>
-                                <span class="text-2xl font-bold text-blue-600">{{ totalExams }}/{{ totalExamsAll }}</span>
+                                <span class="text-xl font-bold text-blue-600">{{ totalExams }}/{{ totalExamsAll }}</span>
                             </div>
                             
                             <div class="flex items-center justify-between">
                                 <span class="text-gray-600">作业数</span>
-                                <span class="text-2xl font-bold text-purple-600">{{ totalHomeworks }}/{{ totalHomeworksAll }}</span>
+                                <span class="text-xl font-bold text-purple-600">{{ totalHomeworks }}/{{ totalHomeworksAll }}</span>
                             </div>
                             
                             <div class="flex items-center justify-between">
                                 <span class="text-gray-600">紧急考试数</span>
-                                <span class="text-2xl font-bold text-red-600">{{ urgentExamsOnly }}</span>
+                                <span class="text-xl font-bold text-red-600">{{ urgentExamsOnly }}</span>
                             </div>
                             
                             <div class="flex items-center justify-between">
                                 <span class="text-gray-600">紧急作业数</span>
-                                <span class="text-2xl font-bold text-red-600">{{ urgentHomeworksOnly }}</span>
+                                <span class="text-xl font-bold text-red-600">{{ urgentHomeworksOnly }}</span>
                             </div>
                         </div>
                         
@@ -543,12 +571,12 @@
                     </div>
                     
                     <!-- 即将到来的考试 -->
-                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-                        <h3 class="text-lg font-serif font-bold text-gray-900 mb-4">即将到来的考试</h3>
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+                        <h3 class="text-base font-serif font-bold text-gray-900 mb-3">即将到来的考试</h3>
                         
                         <div v-if="upcomingExams.length > 0" class="space-y-3">
                             <div v-for="exam in upcomingExams.slice(0, 3)" :key="exam.id"
-                                 class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
+                                 class="flex items-center space-x-2 p-2 bg-gray-50 rounded-lg">
                                 <div class="flex-shrink-0 w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
                                     <span class="text-sm font-bold text-blue-600">
                                         {{ getCountdown(exam).days }}
@@ -570,52 +598,59 @@
         </div>
 
         <!-- 添加/编辑考试模态框 -->
-        <div v-if="showAddModal || showEditModal" 
+        <div v-if="showAddModal || showEditModal"
              class="fixed inset-0 bg-black bg-opacity-50 modal-backdrop flex items-center justify-center z-50 p-4"
              @click="closeModal">
-            <div class="bg-white rounded-xl shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto"
+            <div class="bg-white rounded-xl shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto"
                  @click.stop>
                 <div class="p-6">
                     <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-xl font-serif font-bold text-gray-900">
+                        <h3 class="text-lg font-serif font-bold text-gray-900">
                             {{ showEditModal ? (editingExam.type === 'assignment' ? '编辑作业' : '编辑考试') : '添加安排' }}
                         </h3>
-                        <button @click="closeModal" 
+                        <button @click="closeModal"
                                 class="text-gray-400 hover:text-gray-600 transition-colors">
                             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                             </svg>
                         </button>
                     </div>
-                    
+
+                    <!-- 选项卡（仅添加模式） -->
+                    <div v-if="showAddModal" class="flex mb-4 bg-gray-100 rounded-lg p-0.5">
+                        <button @click="setJsonMode(false)"
+                                class="flex-1 py-1.5 text-sm font-medium rounded-md transition-colors"
+                                :class="!importMode ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'">
+                            📝 表单添加
+                        </button>
+                        <button @click="setJsonMode(true)"
+                                class="flex-1 py-1.5 text-sm font-medium rounded-md transition-colors"
+                                :class="importMode ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'">
+                            🤖 JSON导入
+                        </button>
+                    </div>
+
+                    <!-- 当前模式 测试 -->
+                    <div v-if="showEditModal || !importMode">
                     <form @submit.prevent="saveExam" class="space-y-4">
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">科目名称</label>
-                            <input v-model="form.subject" 
-                                   type="text" 
-                                   required
+                            <input v-model="form.subject" type="text" required
                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                    placeholder="例如：高等数学">
                         </div>
-                        
                         <div class="grid grid-cols-2 gap-4">
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-2">日期</label>
-                                <input v-model="form.date" 
-                                       type="date" 
-                                       required
+                                <input v-model="form.date" type="date" required
                                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                             </div>
-                            
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-2">时间</label>
-                                <input v-model="form.time" 
-                                       type="time" 
-                                       required
+                                <input v-model="form.time" type="time" required
                                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                             </div>
                         </div>
-                        
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">类型</label>
                             <div class="grid grid-cols-2 gap-2">
@@ -629,78 +664,111 @@
                                 </label>
                             </div>
                         </div>
-                        
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-2">📍 地点</label>
-                            <div class="flex items-center space-x-2 mb-2">
-                                <button type="button" 
-                                        @click="form.location.place = (form.location.place === '东配' ? '' : '东配')" 
-                                        class="px-4 py-2 rounded-lg text-sm font-medium transition-colors" 
-                                        :class="form.location.place === '东配' ? 'bg-blue-500 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'">
-                                    东配
+                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                📍 地点
+                                <button type="button" @click="managingLocations = !managingLocations"
+                                        class="ml-2 text-xs text-gray-400 hover:text-gray-600 transition-colors"
+                                        :class="managingLocations ? 'text-blue-500' : ''">
+                                    {{ managingLocations ? '完成管理' : '管理' }}
                                 </button>
-                                <button type="button" 
-                                        @click="form.location.place = (form.location.place === '西配' ? '' : '西配')" 
-                                        class="px-4 py-2 rounded-lg text-sm font-medium transition-colors" 
-                                        :class="form.location.place === '西配' ? 'bg-blue-500 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'">
-                                    西配
+                            </label>
+                            <div class="flex flex-wrap items-center gap-2 mb-2">
+                                <button type="button"
+                                        v-for="loc in locations" :key="loc.id"
+                                        @click="selectLocation(loc.name)"
+                                        class="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+                                        :class="[form.location.place === loc.name ? 'bg-blue-500 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300', managingLocations ? 'border border-red-200' : '']">
+                                    {{ loc.name }}
+                                    <span v-if="managingLocations" @click.stop="deleteLocation(loc.id)" class="ml-1 text-red-400 hover:text-red-600 cursor-pointer">&times;</span>
                                 </button>
-                                <button type="button" 
-                                        @click="form.location.place = (form.location.place === '现教' ? '' : '现教')" 
-                                        class="px-4 py-2 rounded-lg text-sm font-medium transition-colors" 
-                                        :class="form.location.place === '现教' ? 'bg-blue-500 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'">
-                                    现教
-                                </button>
-                                <button type="button" 
-                                        @click="form.location.place = (form.location.place === '机房' ? '' : '机房')" 
-                                        class="px-4 py-2 rounded-lg text-sm font-medium transition-colors" 
-                                        :class="form.location.place === '机房' ? 'bg-blue-500 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'">
-                                    机房
-                                </button>
+                                <div class="flex items-center gap-1">
+                                    <input v-model="newLocationName" @keyup.enter="addLocation" type="text"
+                                           class="w-20 px-2 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                           placeholder="自定义">
+                                    <button type="button" @click="addLocation"
+                                            class="px-2 py-1.5 text-xs bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200 transition-colors whitespace-nowrap">
+                                        + 添加
+                                    </button>
+                                </div>
                             </div>
-                            <input v-model="form.location.room" 
-                                   type="text" 
-                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" 
+                            <input ref="roomInput" v-model="form.location.room" type="text"
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                    placeholder="输入具体房间号（如：101）">
                         </div>
-                        
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">准备进度</label>
                             <div class="flex items-center space-x-3">
-                                <input v-model.number="form.progress" 
-                                       type="range" 
-                                       min="0" 
-                                       max="100" 
+                                <input v-model.number="form.progress" type="range" min="0" max="100"
                                        class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-500">
-                                <input v-model.number="form.progress" 
-                                       type="number" 
-                                       min="0" 
-                                       max="100" 
+                                <input v-model.number="form.progress" type="number" min="0" max="100"
                                        class="w-16 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-center">
                                 <span class="text-sm text-gray-700">%</span>
                             </div>
                         </div>
-                        
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">备注信息</label>
-                            <textarea v-model="form.notes" 
-                                      rows="3"
+                            <textarea v-model="form.notes" rows="3"
                                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                       placeholder="考试地点、注意事项等（可选）"></textarea>
                         </div>
-                        
                         <div class="flex space-x-3 pt-4">
-                            <button type="submit" 
+                            <button type="submit"
                                     class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg font-medium ripple transition-colors">
                                 {{ showEditModal ? '保存修改' : (form.type === 'exam' ? '添加考试' : '添加作业') }}
                             </button>
-                            <button type="button" 
-                                    @click="closeModal"
+                            <button type="button" @click="closeModal"
                                     class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-2 px-4 rounded-lg font-medium transition-colors">
                                 取消
                             </button>
                         </div>
                     </form>
+                    </div>
+                    <div v-if="showAddModal && importMode">
+                        <div class="space-y-3">
+                            <p class="text-xs text-gray-500">用自然语言输入考试/作业信息，系统会自动拼接提示词</p>
+
+                            <textarea v-model="jsonInput" rows="3"
+                                      class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                                      placeholder="例如：高等数学 6月15日 下午2点 东配101 带计算器"></textarea>
+
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <label class="text-xs font-medium text-gray-600">提示词（复制后发给 AI）</label>
+                                    <button @click="copyPrompt" type="button"
+                                            class="text-xs text-blue-500 hover:text-blue-600 font-medium">📋 复制</button>
+                                </div>
+                                <textarea id="generatedPrompt" readonly rows="6"
+                                          class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-xs text-gray-700 font-mono focus:outline-none resize-none"
+                                          :value="fullPrompt"></textarea>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <span class="text-xs text-gray-400 self-center">发送到：</span>
+                                    <a href="https://www.doubao.com/chat/" target="_blank"
+                                       class="px-2.5 py-1 bg-blue-50 text-blue-600 rounded text-xs font-medium hover:bg-blue-100">豆包</a>
+                                    <a href="https://chat.deepseek.com/" target="_blank"
+                                       class="px-2.5 py-1 bg-blue-50 text-blue-600 rounded text-xs font-medium hover:bg-blue-100">DeepSeek</a>
+                                    <a href="https://kimi.moonshot.cn/" target="_blank"
+                                       class="px-2.5 py-1 bg-blue-50 text-blue-600 rounded text-xs font-medium hover:bg-blue-100">Kimi</a>
+                                    <a href="https://chat.qwen.ai/" target="_blank"
+                                       class="px-2.5 py-1 bg-blue-50 text-blue-600 rounded text-xs font-medium hover:bg-blue-100">通义千问</a>
+                                </div>
+                            </div>
+
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <label class="text-xs font-medium text-gray-600">AI 返回的 JSON</label>
+                                    <button @click="pasteResponse" type="button"
+                                            class="text-xs text-blue-500 hover:text-blue-600 font-medium">📄 粘贴</button>
+                                </div>
+                                <textarea v-model="aiResponse" rows="4"
+                                          class="w-full px-3 py-2 border border-gray-200 rounded-lg text-xs text-gray-700 font-mono focus:outline-none resize-none"
+                                          placeholder="在此粘贴 AI 返回的数据"></textarea>
+                                <button @click="importJson" type="button"
+                                        class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg text-sm font-medium transition-colors"
+                                        :disabled="!aiResponse.trim()">📥 一键导入</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
