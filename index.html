@@ -44,6 +44,7 @@
             background: #94a3b8;
         }
         
+        /* 周数轴弹窗动画 */
         /* 倒计时动画 */
         .countdown-digit {
             transition: all 0.3s ease;
@@ -173,6 +174,71 @@
         </div>
 
         <template v-if="isAuthenticated">
+        <!-- 周数轴 -->
+        <div class="bg-gray-50 border-b border-gray-200 overflow-x-auto" style="overflow-y:visible">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5">
+                <div class="flex items-center gap-1" v-if="weekAxis.length > 0">
+                    <div class="flex items-center flex-1 min-w-max gap-4">
+                        <template v-for="wk in weekAxis" :key="wk.num">
+                            <div class="flex flex-col items-center relative cursor-pointer"
+                                 :class="wk.isCurrent ? 'text-blue-600' : 'text-gray-400'"
+                                 @mouseenter="hoveredWeek = wk.num; hoverPos = {left: $event.currentTarget.getBoundingClientRect().left + $event.currentTarget.offsetWidth/2, top: $event.currentTarget.getBoundingClientRect().bottom + 8}"
+                                 @mouseleave="hoveredWeek = null">
+                                <div v-if="wk.isCurrent" class="text-blue-500 text-xs leading-none mb-0.5">▼</div>
+                                <div v-else class="text-xs leading-none mb-0.5" style="visibility:hidden">▼</div>
+                                <span class="text-xs font-medium leading-tight whitespace-nowrap px-2 py-0.5 rounded"
+                                      :class="wk.isCurrent ? 'bg-blue-100 text-blue-700 font-bold' : ''">
+                                    第{{ wk.num }}周
+                                </span>
+                                <div class="text-[10px] leading-tight mt-0.5"
+                                     :class="wk.isCurrent ? 'text-blue-500' : 'text-gray-400'">
+                                    {{ wk.dateRange }}
+                                </div>
+                                <div class="w-full h-px mt-1" :class="wk.isCurrent ? 'bg-blue-300' : 'bg-gray-200'"></div>
+                                <div v-if="getExamsForWeek(wk.num).length > 0" class="flex items-center justify-center gap-0.5 mt-0.5">
+                                    <span v-for="i in Math.min(getExamsForWeek(wk.num).length, 5)" :key="i"
+                                          class="w-1.5 h-1.5 rounded-full"
+                                          :class="getExamsForWeek(wk.num)[i-1]?.type === 'exam' ? 'bg-blue-400' : 'bg-purple-400'"></span>
+                                    <span v-if="getExamsForWeek(wk.num).length > 5" class="text-[8px] text-gray-400">+{{ getExamsForWeek(wk.num).length - 5 }}</span>
+                                </div>
+                            </div>
+                            <div v-if="!wk.isCurrent" class="w-px h-2 bg-gray-300 self-end mb-1"></div>
+                        </template>
+                    </div>
+                    <button @click="showWeekSettings = true"
+                            class="flex-shrink-0 ml-2 px-2 py-1 text-gray-400 hover:text-gray-600 hover:bg-gray-200 rounded transition-colors text-xs whitespace-nowrap">
+                        ⚙️ 设置
+                    </button>
+                </div>
+                <div v-else class="flex items-center justify-center h-8">
+                    <button @click="showWeekSettings = true" class="text-xs text-gray-400 hover:text-gray-600">
+                        📅 设置开学日期以显示周数
+                    </button>
+                </div>
+            </div>
+            <!-- 悬停卡片 -->
+            <div v-if="hoveredWeek"
+                 class="fixed z-50 bg-white shadow-xl border border-gray-200 rounded-lg p-4 min-w-[220px] max-w-sm"
+                 :style="{ top: hoverPos.top + 'px', left: hoverPos.left + 'px', transform: 'translateX(-50%)' }">
+                <div class="text-sm font-semibold text-gray-800 mb-2">📅 第{{ hoveredWeek }}周</div>
+                <div v-if="getExamsForWeek(hoveredWeek).length === 0" class="text-xs text-gray-400">暂无安排</div>
+                <div v-for="exam in getExamsForWeek(hoveredWeek)" :key="exam.id"
+                     class="flex items-start gap-2 py-1.5 border-b border-gray-100 last:border-0">
+                    <span class="w-2 h-2 rounded-full mt-1 flex-shrink-0"
+                          :class="exam.type === 'exam' ? 'bg-blue-500' : 'bg-purple-500'"></span>
+                    <div class="min-w-0">
+                        <div class="text-xs font-medium text-gray-800">
+                            <span class="text-[10px] text-gray-400 mr-1">{{ exam.type === 'exam' ? '考试' : '作业' }}</span>
+                            {{ exam.subject }}
+                        </div>
+                        <div class="text-[10px] text-gray-400 mt-0.5">
+                            {{ exam.date }} {{ exam.time }}
+                            <span class="text-orange-500 ml-1">{{ getRemainingTime(exam) }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
         <!-- 导航栏 -->
         <nav class="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-40">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -366,6 +432,9 @@
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
                                                 </svg>
                                                 {{ formatDate(exam.date) }}
+                                            </span>
+                                            <span v-if="getWeekFromDate(exam.date)" class="flex items-center text-blue-500">
+                                                第{{ getWeekFromDate(exam.date) }}周 {{ getWeekDayName(exam.date) }}
                                             </span>
                                             <span class="flex items-center">
                                                 <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -597,6 +666,39 @@
             </div>
         </div>
 
+        <!-- 学期周数设置 -->
+        <div v-if="showWeekSettings"
+             class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
+             @click="showWeekSettings = false">
+            <div class="bg-white rounded-xl shadow-xl max-w-sm w-full p-6" @click.stop>
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-base font-serif font-bold text-gray-900">学期设置</h3>
+                    <button @click="showWeekSettings = false" class="text-gray-400 hover:text-gray-600">&times;</button>
+                </div>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">开学日期（自动计算当前周数）</label>
+                        <input type="date" v-model="semesterSettings.startDate"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-gray-400">或</span>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">手动设置当前周数</label>
+                        <input type="number" min="1" max="30" v-model.number="semesterSettings.manualWeek"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                               placeholder="例如：12">
+                    </div>
+                    <p class="text-xs text-gray-500">当前显示：第 {{ currentWeekDisplay || '?' }} 周</p>
+                    <button @click="saveSemesterSettings"
+                            class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg text-sm font-medium transition-colors">
+                        保存
+                    </button>
+                </div>
+            </div>
+        </div>
+
         <!-- 添加/编辑考试模态框 -->
         <div v-if="showAddModal || showEditModal"
              class="fixed inset-0 bg-black bg-opacity-50 modal-backdrop flex items-center justify-center z-50 p-4"
@@ -642,14 +744,35 @@
                         <div class="grid grid-cols-2 gap-4">
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-2">日期</label>
-                                <input v-model="form.date" type="date" required
+                                <div class="flex items-center gap-2 mb-1.5">
+                                    <button type="button" @click="useWeekPicker = false; form.date = ''"
+                                            class="text-xs px-2 py-1 rounded transition-colors"
+                                            :class="!useWeekPicker ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-500'">选择日期</button>
+                                    <button type="button" @click="useWeekPicker = true; onWeekDayChange()"
+                                            class="text-xs px-2 py-1 rounded transition-colors"
+                                            :class="useWeekPicker ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-500'">选择周次</button>
+                                </div>
+                                <input v-if="!useWeekPicker" v-model="form.date" type="date" required
                                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                <div v-else class="flex gap-2">
+                                    <select v-model.number="formWeekNum" @change="onWeekDayChange"
+                                            class="flex-1 px-2 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                        <option v-for="wk in weekAxis" :key="wk.num" :value="wk.num">第{{ wk.num }}周</option>
+                                    </select>
+                                    <select v-model.number="formWeekDay" @change="onWeekDayChange"
+                                            class="flex-1 px-2 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                        <option v-for="(name, idx) in weekDays" :key="idx" :value="idx || 7">周{{ name }}</option>
+                                    </select>
+                                </div>
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-2">时间</label>
                                 <input v-model="form.time" type="time" required
                                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                             </div>
+                        </div>
+                        <div v-if="useWeekPicker && form.date" class="text-xs text-gray-500 -mt-2">
+                            对应日期：{{ formatDate(form.date) }}
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">类型</label>

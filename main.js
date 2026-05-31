@@ -101,6 +101,128 @@ createApp({
         
         // 星期名称
         const weekDays = ['日', '一', '二', '三', '四', '五', '六'];
+
+        // ── 学期周数 ──
+        const showWeekSettings = ref(false);
+        const semesterSettings = ref(JSON.parse(localStorage.getItem('semesterSettings') || '{"startDate":"","manualWeek":0}'));
+
+        const saveSemesterSettings = () => {
+            localStorage.setItem('semesterSettings', JSON.stringify(semesterSettings.value));
+            showWeekSettings.value = false;
+        };
+
+        const weekDateRange = computed(() => {
+            const today = new Date();
+            const dow = today.getDay() || 7;
+            const monday = new Date(today);
+            monday.setDate(today.getDate() - dow + 1);
+            const sunday = new Date(monday);
+            sunday.setDate(monday.getDate() + 6);
+            const fmt = (d) => `${d.getMonth()+1}月${d.getDate()}日`;
+            return `${fmt(monday)} - ${fmt(sunday)}`;
+        });
+
+        const currentWeekDisplay = computed(() => {
+            const s = semesterSettings.value;
+            if (s.manualWeek > 0) return s.manualWeek;
+            if (s.startDate) {
+                const start = new Date(s.startDate);
+                const diff = Math.floor((new Date() - start) / (7 * 86400000)) + 1;
+                return diff > 0 ? diff : 1;
+            }
+            return null;
+        });
+
+        const weekAxis = computed(() => {
+            const cur = currentWeekDisplay.value;
+            if (!cur) return [];
+            // 根据开学日期或当前周反算各周日期
+            const today = new Date();
+            const getMon = (weekNum) => {
+                if (semesterSettings.value.startDate) {
+                    const d = new Date(semesterSettings.value.startDate);
+                    d.setDate(d.getDate() + (weekNum - 1) * 7);
+                    return d;
+                }
+                // 无开学日期：以当前周为基准偏移
+                const dow = today.getDay() || 7;
+                const thisMon = new Date(today);
+                thisMon.setDate(today.getDate() - dow + 1);
+                thisMon.setDate(thisMon.getDate() + (weekNum - cur) * 7);
+                return thisMon;
+            };
+            const fmt = (d) => `${d.getMonth()+1}/${d.getDate()}`;
+            const weeks = [];
+            for (let i = Math.max(1, cur - 5); i <= cur + 5; i++) {
+                const mon = getMon(i);
+                const sun = new Date(mon);
+                sun.setDate(mon.getDate() + 6);
+                weeks.push({ num: i, dateRange: `${fmt(mon)}-${fmt(sun)}`, mon, sun, isCurrent: i === cur });
+            }
+            return weeks;
+        });
+
+        const hoveredWeek = ref(null);
+        const hoverPos = ref({ left: 0, top: 0 });
+
+        const onWeekEnter = (num, e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            hoverPos.value = { left: rect.left + rect.width / 2, top: rect.bottom + 8 };
+            hoveredWeek.value = num;
+        };
+        const onWeekLeave = () => { hoveredWeek.value = null; };
+
+        const getWeekFromDate = (dateStr) => {
+            const s = semesterSettings.value;
+            if (!s.startDate && !s.manualWeek) return null;
+            const date = new Date(dateStr);
+            if (s.startDate) {
+                const start = new Date(s.startDate);
+                const diff = Math.floor((date - start) / (7 * 86400000)) + 1;
+                return diff > 0 ? diff : 1;
+            }
+            const today = new Date();
+            const dow = today.getDay() || 7;
+            const thisMon = new Date(today);
+            thisMon.setDate(today.getDate() - dow + 1);
+            const weekDiff = Math.round((date - thisMon) / (7 * 86400000));
+            return (s.manualWeek || 1) + weekDiff;
+        };
+
+        const getWeekDayName = (dateStr) => {
+            const names = ['日', '一', '二', '三', '四', '五', '六'];
+            return '周' + names[new Date(dateStr).getDay()];
+        };
+        const useWeekPicker = ref(false);
+        const formWeekNum = ref(currentWeekDisplay.value || 1);
+        const formWeekDay = ref(new Date().getDay() || 7);
+
+        const getDateFromWeek = (weekNum, dayOfWeek) => {
+            if (!currentWeekDisplay.value) return '';
+            const today = new Date();
+            const dow = today.getDay() || 7;
+            const thisMon = new Date(today);
+            thisMon.setDate(today.getDate() - dow + 1);
+            thisMon.setDate(thisMon.getDate() + (weekNum - currentWeekDisplay.value) * 7);
+            thisMon.setDate(thisMon.getDate() + (dayOfWeek - 1));
+            const y = thisMon.getFullYear();
+            const m = String(thisMon.getMonth() + 1).padStart(2, '0');
+            const d = String(thisMon.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        };
+
+        const onWeekDayChange = () => {
+            form.value.date = getDateFromWeek(formWeekNum.value, formWeekDay.value);
+        };
+
+        const getExamsForWeek = (weekNum) => {
+            const wk = weekAxis.value.find(w => w.num === weekNum);
+            if (!wk) return [];
+            return exams.value.filter(exam => {
+                const d = new Date(exam.date);
+                return d >= wk.mon && d <= wk.sun;
+            }).sort((a, b) => new Date(a.date) - new Date(b.date) || a.time.localeCompare(b.time));
+        };
         
         // 计算属性
         const pinnedExams = computed(() => {
@@ -562,11 +684,34 @@ createApp({
         const jsonInput = ref('');
         const aiResponse = ref('');
 
-        const SYSTEM_PROMPT = `请将以下考试/作业信息转换为严格的JSON格式，只输出JSON数组，不要任何其他文字说明。输出格式：\n[\n  { "subject": "科目", "date": "YYYY-MM-DD", "time": "HH:MM", "type": "exam或assignment", "location_place": "", "location_room": "", "progress": 0, "notes": "" }\n]`;
+        const SYSTEM_PROMPT = `请将以下考试/作业信息转换为严格的JSON格式，只输出JSON数组（支持批量多条），不要任何其他文字说明。
+
+要求：
+- 根据内容自动判断每条是考试(type="exam")还是作业(type="assignment")
+- 日期格式为YYYY-MM-DD，时间格式为HH:MM
+- 如果未提供具体时间，time设为"23:59"
+- 如果未提供具体日期，跳过该条不输出
+- location_place填地点，location_room填房间号
+- progress默认为0，notes填备注
+- 多条数据放在一个JSON数组中
+
+输出格式：
+[
+  { "subject": "科目名称", "date": "2026-06-15", "time": "14:00", "type": "exam", "location_place": "", "location_room": "", "progress": 0, "notes": "" }
+]`;
 
         const fullPrompt = computed(() => {
-            if (!jsonInput.value.trim()) return SYSTEM_PROMPT;
-            return SYSTEM_PROMPT + '\n\n用户输入：\n' + jsonInput.value;
+            const now = new Date();
+            const dateStr = `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日`;
+            const weekNum = currentWeekDisplay.value;
+            const semesterInfo = weekNum ? `当前为第${weekNum}周` : '未设置学期周数';
+            const weekHint = weekNum && semesterSettings.value.startDate
+                ? `\n开学日期：${semesterSettings.value.startDate}，第1周从该日期开始计算`
+                : (weekNum ? `\n注意：周数基于当前周偏移计算` : '');
+            const context = `【时间上下文】当前日期：${dateStr}，${semesterInfo}${weekHint}\n【转换规则】若用户提到"第X周周Y"，请根据当前周数推算具体日期。\n【智能分类】根据内容自动判断每条是考试还是作业。`;
+            const base = context + '\n\n' + SYSTEM_PROMPT;
+            if (!jsonInput.value.trim()) return base;
+            return base + '\n\n用户输入：\n' + jsonInput.value;
         });
 
         const switchToForm = () => { importMode.value = false; };
@@ -600,9 +745,9 @@ createApp({
                 if (!Array.isArray(items)) throw new Error('需要JSON数组格式');
                 let count = 0;
                 for (const item of items) {
-                    if (!item.subject || !item.date || !item.time) continue;
+                    if (!item.subject || !item.date) continue;
                     await API.createExam({
-                        subject: item.subject, date: item.date, time: item.time,
+                        subject: item.subject, date: item.date, time: item.time || '23:59',
                         type: item.type || 'exam',
                         location_place: item.location_place || '',
                         location_room: item.location_room || '',
@@ -780,6 +925,25 @@ createApp({
                 form,
                 weekDays,
                 calendarViewType,
+                semesterSettings,
+                showWeekSettings,
+                currentWeekDisplay,
+                weekAxis,
+                weekDateRange,
+                hoveredWeek,
+                hoverPos,
+                onWeekEnter,
+                onWeekLeave,
+                getExamsForWeek,
+                getWeekFromDate,
+                getWeekDayName,
+                useWeekPicker,
+                formWeekNum,
+                formWeekDay,
+                getDateFromWeek,
+                onWeekDayChange,
+                weekDays,
+                saveSemesterSettings,
                 sortedExams,
                 upcomingExams,
                 totalExams,
