@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from database import init_db, get_db, User, Exam, Location
+from database import init_db, get_db, User, Exam, Location, TaskItem
 from auth import hash_password, verify_password, create_token, decode_token
 
 app = FastAPI()
@@ -276,6 +276,52 @@ def delete_location(loc_id: str, current_user: User = Depends(get_current_user),
     db.delete(loc)
     db.commit()
     return {"message": "已删除", "id": loc_id}
+
+
+# ── task routes ────────────────────────────────────────────────────
+
+class TaskCreate(BaseModel):
+    content: str
+
+
+@app.get("/api/exams/{exam_id}/tasks")
+def list_tasks(exam_id: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    exam = db.query(Exam).filter(Exam.id == exam_id, Exam.user_id == current_user.id).first()
+    if not exam:
+        raise HTTPException(status_code=404, detail="考试不存在")
+    tasks = db.query(TaskItem).filter(TaskItem.exam_id == exam_id).order_by(TaskItem.id).all()
+    return [{"id": t.id, "content": t.content, "completed": bool(t.completed)} for t in tasks]
+
+
+@app.post("/api/exams/{exam_id}/tasks")
+def create_task(exam_id: str, body: TaskCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    exam = db.query(Exam).filter(Exam.id == exam_id, Exam.user_id == current_user.id).first()
+    if not exam:
+        raise HTTPException(status_code=404, detail="考试不存在")
+    task = TaskItem(id=str(uuid.uuid4()), exam_id=exam_id, content=body.content.strip())
+    db.add(task)
+    db.commit()
+    return {"id": task.id, "content": task.content, "completed": False}
+
+
+@app.patch("/api/tasks/{task_id}/toggle")
+def toggle_task(task_id: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    task = db.query(TaskItem).join(Exam).filter(TaskItem.id == task_id, Exam.user_id == current_user.id).first()
+    if not task:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    task.completed = 1 - task.completed
+    db.commit()
+    return {"id": task.id, "content": task.content, "completed": bool(task.completed)}
+
+
+@app.delete("/api/tasks/{task_id}")
+def delete_task(task_id: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    task = db.query(TaskItem).join(Exam).filter(TaskItem.id == task_id, Exam.user_id == current_user.id).first()
+    if not task:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    db.delete(task)
+    db.commit()
+    return {"message": "已删除", "id": task_id}
 
 
 # ── static files ──────────────────────────────────────────────────

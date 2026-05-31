@@ -42,4 +42,10 @@ const API = {
   getLocations()              { return this.request('GET', '/locations'); },
   createLocation(name)        { return this.request('POST', '/locations', { name }); },
   deleteLocation(id)          { return this.request('DELETE', `/locations/${id}`); },
+
+  // tasks
+  getTasks(examId)            { return this.request('GET', `/exams/${examId}/tasks`); },
+  createTask(examId, content) { return this.request('POST', `/exams/${examId}/tasks`, { content }); },
+  toggleTask(id)              { return this.request('PATCH', `/tasks/${id}/toggle`); },
+  deleteTask(id)              { return this.request('DELETE', `/tasks/${id}`); },
 };

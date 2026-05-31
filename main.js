@@ -9,6 +9,8 @@ createApp({
         const listType = ref('all');
         const showAddModal = ref(false);
         const showEditModal = ref(false);
+        const showDetailModal = ref(false);
+        const viewingExam = ref(null);
         const editingExam = ref(null);
         const selectedDate = ref(null);
         const currentMonth = ref(new Date().getMonth() + 1);
@@ -39,6 +41,7 @@ createApp({
                 loginForm.value.password = '';
                 await loadExams();
                 await loadLocations();
+                scrollToCurrentWeek();
             } catch (e) { loginError.value = e.message; }
         };
 
@@ -53,7 +56,7 @@ createApp({
 
         const checkAuth = async () => {
             if (!token.value) return;
-            try { const res = await API.me(); user.value = res.user; localStorage.setItem('user', JSON.stringify(res.user)); await loadExams(); await loadLocations(); }
+            try { const res = await API.me(); user.value = res.user; localStorage.setItem('user', JSON.stringify(res.user)); await loadExams(); await loadLocations(); scrollToCurrentWeek(); }
             catch { logout(); }
         };
         
@@ -109,6 +112,7 @@ createApp({
         const saveSemesterSettings = () => {
             localStorage.setItem('semesterSettings', JSON.stringify(semesterSettings.value));
             showWeekSettings.value = false;
+            scrollToCurrentWeek();
         };
 
         const weekDateRange = computed(() => {
@@ -171,6 +175,17 @@ createApp({
             hoveredWeek.value = num;
         };
         const onWeekLeave = () => { hoveredWeek.value = null; };
+
+        const scrollToCurrentWeek = () => {
+            nextTick(() => {
+                setTimeout(() => {
+                    const cur = currentWeekDisplay.value;
+                    if (!cur) return;
+                    const el = document.querySelector(`[data-week="${cur}"]`);
+                    if (el) el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                }, 100);
+            });
+        };
 
         const getWeekFromDate = (dateStr) => {
             const s = semesterSettings.value;
@@ -489,6 +504,8 @@ createApp({
             return 'text-green-600';
         };
         
+        const getCountdownLabel = (exam) => exam.type === 'assignment' ? '距离截止' : '距离考试';
+
         const getCountdownStatus = (exam) => {
             const examDate = new Date(`${exam.date}T${exam.time}`);
             const now = new Date();
@@ -497,8 +514,8 @@ createApp({
             const diffHours = Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
 
             if (diffMs < 0) return '已过期';
-            if (diffDays > 0) return `距考试 ${diffDays} 天`;
-            if (diffHours > 0) return `距考试 ${diffHours} 小时`;
+            if (diffDays > 0) return `${getCountdownLabel(exam)} ${diffDays} 天`;
+            if (diffHours > 0) return `${getCountdownLabel(exam)} ${diffHours} 小时`;
             return `即将开始`;
         };
         
@@ -552,10 +569,6 @@ createApp({
         
         const selectDate = (date) => {
             selectedDate.value = date;
-            // 设置表单日期
-            form.value.date = date.toISOString().split('T')[0];
-            // 打开添加考试模态框
-            openAddModal();
         };
         
         const previousMonth = () => {
@@ -578,13 +591,23 @@ createApp({
         
         const openAddModal = () => {
             resetForm();
+            tasks.value = [];
             importMode.value = false;
             jsonInput.value = '';
             aiResponse.value = '';
+            showTaskAi.value = false;
+            taskAiInput.value = '';
+            taskAiResponse.value = '';
             showAddModal.value = true;
         };
-        
-        const editExam = (exam) => {
+
+        const viewExam = (exam) => {
+            viewingExam.value = exam;
+            showDetailModal.value = true;
+        };
+
+        const editExam = async (exam) => {
+            showDetailModal.value = false;
             editingExam.value = exam;
             form.value = {
                 subject: exam.subject,
@@ -599,6 +622,7 @@ createApp({
                 progress: exam.progress || 0,
                 pinned: exam.pinned || false
             };
+            await loadTasks(exam.id);
             showEditModal.value = true;
         };
         
@@ -608,6 +632,7 @@ createApp({
                     await API.deleteExam(exam.id);
                     exams.value = exams.value.filter(e => e.id !== exam.id);
                     showNotification('考试已删除', 'success');
+                    closeModal();
                 } catch (e) { showNotification('删除失败', 'error'); }
             }
         };
@@ -632,7 +657,7 @@ createApp({
         
         const formToApi = (f) => ({
             subject: f.subject, date: f.date, time: f.time, type: f.type,
-            progress: f.progress, notes: f.notes || '',
+            progress: calcProgress(), notes: f.notes || '',
             pinned: f.pinned || false, completed: f.completed || false,
             location_place: f.location?.place || '',
             location_room: f.location?.room || '',
@@ -662,6 +687,10 @@ createApp({
             showAddModal.value = false;
             showEditModal.value = false;
             editingExam.value = null;
+            tasks.value = [];
+            showTaskAi.value = false;
+            taskAiInput.value = '';
+            taskAiResponse.value = '';
             resetForm();
         };
         
@@ -677,6 +706,81 @@ createApp({
                 pinned: false
             };
             editingExam.value = null;
+        };
+
+        // ── 任务清单 ──
+        const tasks = ref([]);
+        const newTaskContent = ref('');
+        const showTaskAi = ref(false);
+        const taskAiInput = ref('');
+        const taskAiResponse = ref('');
+
+        const TASK_PROMPT = '请根据以下复习计划生成JSON格式的任务清单，只输出JSON数组，不要任何其他文字说明。\n\n要求：\n- 将复习计划拆解为多个具体的、可执行的小任务\n- 每个任务内容简短明了（如"复习第一章""完成课后习题"）\n- 按学习顺序排列，先基础后提高\n- 如果用户提到了具体章节/页码/知识点，请完整覆盖\n- 如果没有指定章节，按常规学习节奏合理拆分\n\n输出格式：\n[\n  {"content":"复习第一章 函数与极限"},\n  {"content":"复习第二章 导数与微分"}\n]';
+
+        const copyTaskPrompt = async () => {
+            const text = TASK_PROMPT + '\n\n复习计划：\n' + taskAiInput.value;
+            try { await navigator.clipboard.writeText(text); showNotification('提示词已复制', 'success'); }
+            catch { showNotification('复制失败', 'error'); }
+        };
+
+        const importTasks = async () => {
+            if (!editingExam.value) return;
+            try {
+                const items = JSON.parse(taskAiResponse.value);
+                if (!Array.isArray(items)) throw new Error('需要JSON数组');
+                let count = 0;
+                for (const item of items) {
+                    if (!item.content) continue;
+                    await API.createTask(editingExam.value.id, item.content);
+                    count++;
+                }
+                await loadTasks(editingExam.value.id);
+                showNotification(`成功导入 ${count} 个任务`, 'success');
+                taskAiResponse.value = '';
+                showTaskAi.value = false;
+            } catch (e) { showNotification('导入失败：' + (e.message || '格式错误'), 'error'); }
+        };
+
+        const loadTasks = async (examId) => {
+            try { tasks.value = await API.getTasks(examId); }
+            catch { tasks.value = []; }
+        };
+
+        const addTask = async () => {
+            const content = newTaskContent.value.trim();
+            if (!content || !editingExam.value) return;
+            try {
+                const task = await API.createTask(editingExam.value.id, content);
+                tasks.value.push(task);
+                newTaskContent.value = '';
+            } catch (e) { showNotification('添加失败', 'error'); }
+        };
+
+        const toggleTaskItem = async (task) => {
+            try {
+                const updated = await API.toggleTask(task.id);
+                const idx = tasks.value.findIndex(t => t.id === task.id);
+                if (idx !== -1) tasks.value[idx] = updated;
+                // 刷新进度到考试卡片
+                if (editingExam.value) {
+                    const newProgress = calcProgress();
+                    await API.updateExam(editingExam.value.id, { progress: newProgress });
+                    const eIdx = exams.value.findIndex(e => e.id === editingExam.value.id);
+                    if (eIdx !== -1) exams.value[eIdx] = { ...exams.value[eIdx], progress: newProgress };
+                }
+            } catch (e) { showNotification('操作失败', 'error'); }
+        };
+
+        const deleteTaskItem = async (id) => {
+            try {
+                await API.deleteTask(id);
+                tasks.value = tasks.value.filter(t => t.id !== id);
+            } catch (e) { showNotification('删除失败', 'error'); }
+        };
+
+        const calcProgress = () => {
+            if (tasks.value.length === 0) return 0;
+            return Math.round((tasks.value.filter(t => t.completed).length / tasks.value.length) * 100);
         };
 
         // ── JSON 导入 ──
@@ -758,6 +862,7 @@ createApp({
                 }
                 showNotification(`成功导入 ${count} 项`, 'success');
                 await loadExams();
+                scrollToCurrentWeek();
                 closeModal();
             } catch (e) {
                 showNotification('导入失败：' + (e.message || '格式错误'), 'error');
@@ -917,7 +1022,10 @@ createApp({
                 currentView,
                 listType,
                 showAddModal,
+                showDetailModal,
                 showEditModal,
+                viewingExam,
+                viewExam,
                 editingExam,
                 selectedDate,
                 currentMonth,
@@ -937,6 +1045,7 @@ createApp({
                 getExamsForWeek,
                 getWeekFromDate,
                 getWeekDayName,
+                scrollToCurrentWeek,
                 useWeekPicker,
                 formWeekNum,
                 formWeekDay,
@@ -966,6 +1075,17 @@ createApp({
                 deleteLocation,
                 importMode,
                 setJsonMode,
+                tasks,
+                newTaskContent,
+                addTask,
+                toggleTaskItem,
+                deleteTaskItem,
+                calcProgress,
+                showTaskAi,
+                taskAiInput,
+                taskAiResponse,
+                copyTaskPrompt,
+                importTasks,
                 jsonInput,
                 fullPrompt,
                 aiResponse,
@@ -974,6 +1094,7 @@ createApp({
                 importJson,
                 formatDate,
                 getCountdown,
+                getCountdownLabel,
                 getCountdownClass,
                 getCountdownStatus,
                 getProgress,

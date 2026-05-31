@@ -55,6 +55,15 @@ class Location(Base):
     name = Column(String, nullable=False)
 
 
+class TaskItem(Base):
+    __tablename__ = "task_items"
+
+    id = Column(String, primary_key=True)
+    exam_id = Column(String, ForeignKey("exams.id"), nullable=False)
+    content = Column(String, nullable=False)
+    completed = Column(Integer, default=0)
+
+
 def init_db():
     Base.metadata.create_all(bind=engine)
 

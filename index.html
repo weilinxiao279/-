@@ -47,6 +47,21 @@
         }
         
         /* 周数轴弹窗动画 */
+        /* 模态框滑入动画 */
+        .modal-enter-active, .modal-leave-active { transition: all 0.25s ease; }
+        .modal-enter-active .modal-body { transition: transform 0.25s ease, opacity 0.25s ease; }
+        .modal-leave-active .modal-body { transition: transform 0.2s ease, opacity 0.2s ease; }
+        .modal-enter-from { opacity: 0; }
+        .modal-enter-from .modal-body { transform: translateY(100%); opacity: 0.8; }
+        @media (min-width: 640px) {
+            .modal-enter-from .modal-body { transform: translateY(20px) scale(0.97); opacity: 0; }
+        }
+        .modal-leave-to { opacity: 0; }
+        .modal-leave-to .modal-body { transform: translateY(100%); opacity: 0; }
+        @media (min-width: 640px) {
+            .modal-leave-to .modal-body { transform: scale(0.95); opacity: 0; }
+        }
+
         /* 倒计时动画 */
         .countdown-digit {
             transition: all 0.3s ease;
@@ -75,10 +90,6 @@
         .calendar-day.today {
             background-color: #2563eb;
             color: white;
-        }
-        .calendar-day.has-exam {
-            background-color: #fef3c7;
-            border: 2px solid #f59e0b;
         }
         
         /* 模态框背景 */
@@ -184,6 +195,7 @@
                         <template v-for="wk in weekAxis" :key="wk.num">
                             <div class="flex flex-col items-center relative cursor-pointer"
                                  :class="wk.isCurrent ? 'text-blue-600' : 'text-gray-400'"
+                                 :data-week="wk.num"
                                  @mouseenter="hoveredWeek = wk.num; hoverPos = {left: $event.currentTarget.getBoundingClientRect().left + $event.currentTarget.offsetWidth/2, top: $event.currentTarget.getBoundingClientRect().bottom + 8}"
                                  @mouseleave="hoveredWeek = null">
                                 <div v-if="wk.isCurrent" class="text-blue-500 text-xs leading-none mb-0.5">▼</div>
@@ -199,7 +211,7 @@
                                 <div class="w-full h-px mt-1" :class="wk.isCurrent ? 'bg-blue-300' : 'bg-gray-200'"></div>
                                 <div v-if="getExamsForWeek(wk.num).length > 0" class="flex items-center justify-center gap-0.5 mt-0.5">
                                     <span v-for="i in Math.min(getExamsForWeek(wk.num).length, 5)" :key="i"
-                                          class="w-1.5 h-1.5 rounded-full"
+                                          class="w-2 h-2 rounded-full"
                                           :class="getExamsForWeek(wk.num)[i-1]?.type === 'exam' ? 'bg-blue-400' : 'bg-purple-400'"></span>
                                     <span v-if="getExamsForWeek(wk.num).length > 5" class="text-[8px] text-gray-400">+{{ getExamsForWeek(wk.num).length - 5 }}</span>
                                 </div>
@@ -257,7 +269,7 @@
                             <span class="sm:hidden">+</span>
                         </button>
                         
-                        <div class="flex bg-gray-100 rounded-lg p-0.5 sm:p-1">
+                        <div class="hidden sm:flex bg-gray-100 rounded-lg p-0.5 sm:p-1">
                             <button @click="currentView = 'list'; listType = 'all'"
                                     :class="currentView === 'list' && listType === 'all' ? 'bg-white shadow-sm' : ''"
                                     class="px-1.5 sm:px-3 py-1 rounded-md text-xs sm:text-sm font-medium transition-colors">
@@ -299,8 +311,8 @@
         <div v-if="pinnedExams.length > 0" class="fixed top-20 left-4 z-50 bg-white shadow-lg rounded-lg p-3 max-w-xs">
             <div class="flex items-center justify-between mb-2">
                 <h3 class="text-sm font-semibold text-gray-800 flex items-center">
-                    <svg class="w-4 h-4 text-yellow-500 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path>
+                    <svg class="w-4 h-4 text-yellow-500 mr-1" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M3 3v18l9-6 9 6V3z"></path>
                     </svg>
                     顶置项目
                 </h3>
@@ -352,7 +364,7 @@
         </div>
 
         <!-- 主要内容区域 -->
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 pb-20 sm:pb-4">
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 
                 <!-- 考试列表 -->
@@ -369,7 +381,7 @@
                                 </svg>
                             </div>
                         </div>
-                        
+
                         <!-- 空状态 -->
                         <div v-if="sortedExams.length === 0" class="text-center py-12">
                             <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -418,7 +430,7 @@
                                          'line-through': exam.completed
                                      }
                                  ]"
-                                 @click="editExam(exam)">
+                                 @click="viewExam(exam)">
                                  
                                 <!-- 考试信息 -->
                                 <div class="flex items-start justify-between mb-1">
@@ -438,12 +450,6 @@
                                             <span v-if="getWeekFromDate(exam.date)" class="flex items-center text-blue-500">
                                                 第{{ getWeekFromDate(exam.date) }}周 {{ getWeekDayName(exam.date) }}
                                             </span>
-                                            <span class="flex items-center">
-                                                <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                                                </svg>
-                                                {{ exam.time }}
-                                            </span>
                                             <span v-if="exam.location && (exam.location.place || exam.location.room)" class="flex items-center">
                                                 <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
@@ -458,40 +464,19 @@
                                     </div>
                                     
                                     <!-- 操作按钮 -->
-                                    <div class="flex items-center space-x-0.5 ml-1">
+                                    <div class="flex-shrink-0">
                                         <button @click.stop="toggleCompleted(exam)"
-                                                :class="['px-2 py-1', 'rounded', 'transition-all', 'duration-300', 'border', 'border-gray-200', 'font-medium', 'text-xs',
-                                                        exam.completed ? 'bg-green-100 text-green-700 border-green-300 hover:bg-green-200' : 'bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200']">
-                                            <span class="sm:inline hidden">{{ exam.completed ? '已完成' : '标记完成' }}</span>
-                                            <span class="sm:hidden">✓</span>
-                                        </button>
-                                        <button @click.stop="togglePinned(exam)"
-                                                :class="['flex items-center justify-center', 'p-1.5', 'rounded', 'transition-all', 'duration-300', 'border', 'border-gray-200',
-                                                        exam.pinned ? 'text-yellow-600 bg-yellow-100 border-yellow-300' : 'text-gray-600 hover:text-yellow-600 hover:bg-yellow-50']">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path>
-                                            </svg>
-                                            <span class="text-xs hidden sm:inline">{{ exam.pinned ? '取消顶置' : '顶置' }}</span>
-                                        </button>
-                                        <button @click.stop="editExam(exam)" 
-                                                class="p-1 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
-                                            </svg>
-                                        </button>
-                                        <button @click.stop="deleteExam(exam)" 
-                                                class="p-1 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-                                            </svg>
+                                                :class="['px-2.5 py-1.5 rounded text-xs font-medium border transition-all duration-300 whitespace-nowrap',
+                                                        exam.completed ? 'bg-green-100 text-green-700 border-green-300' : 'bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200']">
+                                            {{ exam.completed ? '✓ 已完成' : '✓ 标记完成' }}
                                         </button>
                                     </div>
                                 </div>
 
                                 <!-- 倒计时 -->
                                 <div class="bg-white rounded-md p-1.5 border border-gray-200">
-                                    <div class="flex items-center justify-between mb-1">
-                                        <span class="text-xs font-medium text-gray-700">{{ exam.type === 'assignment' ? '距离截止' : '距离考试' }}还有</span>
+                                    <div class="hidden sm:flex items-center justify-between mb-1">
+                                        <span class="text-xs font-medium text-gray-700">{{ getCountdownLabel(exam) }}还有</span>
                                         <span :class="getCountdownClass(exam)"
                                               class="text-xs px-1.5 py-0.5 rounded-full font-medium">
                                             {{ getCountdownStatus(exam) }}
@@ -521,18 +506,16 @@
                                     <div class="sm:hidden text-xs text-gray-600">
                                         还剩 <span class="font-bold text-gray-900">{{ getCountdown(exam).days }}</span> 天
                                     </div>
-                                    
                                     <!-- 进度条 -->
-                                    <div class="mt-1.5">
-                                        <div class="flex items-center justify-between text-xs text-gray-500 mb-0.5">
-                                            <span>准备进度</span>
-                                            <span>{{ getProgress(exam) }}%</span>
+                                    <div class="mt-1.5 flex items-center gap-2">
+                                        <div class="flex-1">
+                                            <div class="w-full bg-gray-200 rounded-full h-1">
+                                                <div class="rounded-full h-1"
+                                                     :class="exam.type === 'exam' ? 'bg-blue-500' : 'bg-purple-500'"
+                                                     :style="{ width: getProgress(exam) + '%' }"></div>
+                                            </div>
                                         </div>
-                                        <div class="w-full bg-gray-200 rounded-full h-1">
-                                            <div class="progress-bar rounded-full h-1"
-                                                 :class="exam.type === 'exam' ? 'bg-blue-500' : 'bg-purple-500'"
-                                                 :style="{ width: getProgress(exam) + '%' }"></div>
-                                        </div>
+                                        <span class="text-xs text-gray-500 whitespace-nowrap">{{ getProgress(exam) }}%</span>
                                     </div>
                                 </div>
                             </div>
@@ -577,14 +560,16 @@
                                  class="calendar-day aspect-square flex flex-col items-center justify-center p-1 rounded-lg cursor-pointer"
                                  :class="{
                                      'today': isToday(day),
-                                     'has-exam': hasExamOnDate(day),
+                                     'ring-1 ring-blue-300': hasExamOnDate(day) && !isToday(day),
                                      'text-gray-400': !isCurrentMonth(day),
                                      'hover:bg-gray-100': isCurrentMonth(day)
                                  }"
                                  @click="selectDate(day)">
                                 <span class="text-sm font-medium">{{ day.getDate() }}</span>
-                                <div v-if="hasExamOnDate(day)" 
-                                     class="w-2 h-2 bg-orange-500 rounded-full mt-1"></div>
+                                <div v-if="hasExamOnDate(day)" class="flex items-center justify-center gap-0.5 mt-0.5">
+                                    <span v-for="i in Math.min(getExamsCountForDate(day).exams, 3)" :key="'e'+i" class="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
+                                    <span v-for="i in Math.min(getExamsCountForDate(day).assignments, 3)" :key="'a'+i" class="w-1.5 h-1.5 rounded-full bg-purple-400"></span>
+                                </div>
                             </div>
                         </div>
                         
@@ -595,7 +580,8 @@
                             </h5>
                             <div v-if="getExamsForDate(selectedDate).length > 0" class="space-y-2">
                                 <div v-for="exam in getExamsForDate(selectedDate)" :key="exam.id"
-                                     class="bg-white p-3 rounded-lg border border-gray-200">
+                                     @click="viewExam(exam)"
+                                     class="bg-white p-3 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-50 transition-colors">
                                     <div class="font-medium text-gray-900">{{ exam.subject }}</div>
                                     <div class="text-sm text-gray-600">{{ exam.time }}</div>
                                     <div v-if="exam.notes" class="text-sm text-gray-500 mt-1">{{ exam.notes }}</div>
@@ -707,11 +693,93 @@
             </div>
         </div>
 
+        <!-- 手机端底部导航 -->
+        <div class="sm:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-gray-200">
+            <div class="flex">
+                <button @click="currentView = 'list'; listType = 'all'"
+                        class="flex-1 py-2 text-xs font-medium transition-colors flex flex-col items-center gap-0.5"
+                        :class="currentView === 'list' && listType === 'all' ? 'text-blue-600' : 'text-gray-400'">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
+                    <span>全部</span>
+                </button>
+                <button @click="currentView = 'list'; listType = 'exam'"
+                        class="flex-1 py-2 text-xs font-medium transition-colors flex flex-col items-center gap-0.5"
+                        :class="currentView === 'list' && listType === 'exam' ? 'text-blue-600' : 'text-gray-400'">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+                    <span>考试</span>
+                </button>
+                <button @click="currentView = 'list'; listType = 'homework'"
+                        class="flex-1 py-2 text-xs font-medium transition-colors flex flex-col items-center gap-0.5"
+                        :class="currentView === 'list' && listType === 'homework' ? 'text-purple-600' : 'text-gray-400'">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                    <span>作业</span>
+                </button>
+                <button @click="currentView = 'calendar'"
+                        class="flex-1 py-2 text-xs font-medium transition-colors flex flex-col items-center gap-0.5"
+                        :class="currentView === 'calendar' ? 'text-blue-600' : 'text-gray-400'">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    <span>日历</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 考试详情弹窗 -->
+        <Transition name="modal">
+        <div v-if="showDetailModal && viewingExam"
+             class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
+             @click="showDetailModal = false">
+            <div class="bg-white rounded-xl shadow-xl max-w-lg w-full max-h-[80vh] overflow-y-auto modal-body"
+                 @click.stop>
+                <div class="p-4 sm:p-6">
+                    <div class="flex items-start justify-between mb-4 gap-2">
+                        <h3 class="text-lg font-serif font-bold text-gray-900">{{ viewingExam.subject }}</h3>
+                        <div class="flex items-center gap-1 flex-shrink-0">
+                            <button @click.stop="togglePinned(viewingExam); viewingExam.pinned = !viewingExam.pinned"
+                                    class="p-1.5 rounded text-xs transition-colors"
+                                    :class="viewingExam.pinned ? 'text-yellow-600 bg-yellow-50' : 'text-gray-400 hover:text-yellow-600 hover:bg-yellow-50'">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2l2.5 6.5L21 10l-5 4.5 1.5 7L12 17l-5.5 4.5L8 14.5 3 10l6.5-1.5L12 2z"></path></svg>
+                            </button>
+                            <button @click.stop="deleteExam(viewingExam)"
+                                    class="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                            <button @click="showDetailModal = false" class="p-1.5 rounded text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="space-y-3 text-sm">
+                        <div class="flex items-center gap-2"><span class="w-16 text-gray-400">类型</span><span class="font-medium" :class="viewingExam.type === 'exam' ? 'text-blue-600' : 'text-purple-600'">{{ viewingExam.type === 'exam' ? '📝 考试' : '📋 作业' }}</span></div>
+                        <div class="flex items-center gap-2"><span class="w-16 text-gray-400">日期</span><span class="text-gray-800">{{ formatDate(viewingExam.date) }} {{ viewingExam.time }}</span></div>
+                        <div v-if="getWeekFromDate(viewingExam.date)" class="flex items-center gap-2"><span class="w-16 text-gray-400">周次</span><span class="text-blue-600">第{{ getWeekFromDate(viewingExam.date) }}周 {{ getWeekDayName(viewingExam.date) }}</span></div>
+                        <div v-if="viewingExam.location?.place || viewingExam.location?.room" class="flex items-center gap-2"><span class="w-16 text-gray-400">地点</span><span class="text-gray-800">{{ viewingExam.location.place }} {{ viewingExam.location.room }}</span></div>
+                        <div v-if="viewingExam.notes" class="flex items-center gap-2"><span class="w-16 text-gray-400">备注</span><span class="text-gray-600">{{ viewingExam.notes }}</span></div>
+                        <div class="flex items-center gap-2"><span class="w-16 text-gray-400">进度</span>
+                            <div class="flex-1 max-w-[200px] bg-gray-200 rounded-full h-1.5">
+                                <div class="rounded-full h-1.5" :class="viewingExam.type === 'exam' ? 'bg-blue-500' : 'bg-purple-500'" :style="{ width: (viewingExam.progress || 0) + '%' }"></div>
+                            </div>
+                            <span class="text-xs text-gray-500">{{ viewingExam.progress || 0 }}%</span>
+                        </div>
+                        <div class="flex items-center gap-2"><span class="w-16 text-gray-400">状态</span>
+                            <span :class="viewingExam.completed ? 'text-green-600' : 'text-orange-500'">{{ viewingExam.completed ? '✅ 已完成' : '⏳ 进行中' }}</span>
+                            <span v-if="viewingExam.pinned" class="text-yellow-600 text-xs">📌 已顶置</span>
+                        </div>
+                    </div>
+                    <div class="flex gap-2 mt-6">
+                        <button @click="editExam(viewingExam)" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg text-sm font-medium transition-colors">✏️ 编辑</button>
+                        <button @click="showDetailModal = false" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-2 rounded-lg text-sm font-medium transition-colors">关闭</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </Transition>
+
         <!-- 添加/编辑考试模态框 -->
+        <Transition name="modal">
         <div v-if="showAddModal || showEditModal"
-             class="fixed inset-0 bg-black bg-opacity-50 modal-backdrop flex items-end sm:items-center justify-center z-50"
+             class="fixed inset-0 bg-black bg-opacity-50 flex items-end sm:items-center justify-center z-50"
              @click="closeModal">
-            <div class="bg-white rounded-t-xl sm:rounded-xl shadow-xl max-w-lg w-full max-h-[90vh] sm:max-h-[85vh] overflow-y-auto sm:m-4"
+            <div class="bg-white rounded-t-xl sm:rounded-xl shadow-xl max-w-lg w-full max-h-[90vh] sm:max-h-[85vh] overflow-y-auto sm:m-4 modal-body"
                  @click.stop>
                 <div class="p-4 sm:p-6">
                     <div class="flex items-center justify-between mb-4">
@@ -827,7 +895,65 @@
                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                    placeholder="输入具体房间号（如：101）">
                         </div>
-                        <div>
+                        <div v-if="showEditModal">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">📋 任务清单 <span class="text-xs text-gray-400 font-normal">（{{ tasks.filter(t => t.completed).length }}/{{ tasks.length }} 已完成）</span></label>
+                            <div class="space-y-1 mb-2">
+                                <div v-for="task in tasks" :key="task.id"
+                                     @click="toggleTaskItem(task)"
+                                     class="flex items-center gap-2 py-1 px-2 rounded bg-gray-50 cursor-pointer hover:bg-gray-100 transition-colors">
+                                    <input type="checkbox" :checked="task.completed"
+                                           @click.stop
+                                           class="w-3.5 h-3.5 accent-blue-500 cursor-pointer flex-shrink-0">
+                                    <span class="text-xs flex-1 select-none" :class="task.completed ? 'line-through text-gray-400' : 'text-gray-700'">{{ task.content }}</span>
+                                    <button @click.stop="deleteTaskItem(task.id)" type="button"
+                                            class="text-gray-300 hover:text-red-500 transition-colors">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div v-if="tasks.length === 0" class="text-xs text-gray-400 py-1">暂无任务，添加复习任务点</div>
+                            </div>
+                            <div class="flex gap-1">
+                                <input v-model="newTaskContent" @keyup.enter="addTask" type="text"
+                                       class="flex-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                       placeholder="例如：复习第一章">
+                                <button @click="addTask" type="button"
+                                        class="px-3 py-1.5 bg-gray-100 text-gray-600 rounded text-sm hover:bg-gray-200 transition-colors whitespace-nowrap">
+                                    + 添加
+                                </button>
+                                <button @click="showTaskAi = !showTaskAi" type="button"
+                                        class="px-2 py-1.5 text-xs text-blue-500 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors whitespace-nowrap">
+                                    AI导入
+                                </button>
+                            </div>
+                            <!-- AI 导入任务 -->
+                            <div v-if="showTaskAi" class="mt-2 space-y-2 border border-gray-200 rounded-lg p-2 bg-gray-50">
+                                <div class="text-[10px] text-gray-500">描述复习计划，系统自动生成提示词，复制后发送给 AI 获取任务清单</div>
+                                <textarea v-model="taskAiInput" rows="2"
+                                          class="w-full px-2 py-1.5 border border-gray-300 rounded text-xs focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                                          placeholder="例如：复习高数第一章到第九章，重点做课后习题"></textarea>
+                                <div class="flex items-center justify-between">
+                                    <button @click="copyTaskPrompt" type="button" class="text-sm sm:text-xs text-blue-500 hover:text-blue-600 py-1.5 sm:py-0">📋 复制提示词</button>
+                                    <div class="flex gap-1">
+                                        <a href="https://www.doubao.com/chat/" target="_blank" class="text-[10px] text-blue-400 hover:text-blue-600">豆包</a>
+                                        <span class="text-[10px] text-gray-300">|</span>
+                                        <a href="https://chat.deepseek.com/" target="_blank" class="text-[10px] text-blue-400 hover:text-blue-600">DeepSeek</a>
+                                        <span class="text-[10px] text-gray-300">|</span>
+                                        <a href="https://kimi.moonshot.cn/" target="_blank" class="text-[10px] text-blue-400 hover:text-blue-600">Kimi</a>
+                                        <span class="text-[10px] text-gray-300">|</span>
+                                        <a href="https://chat.qwen.ai/" target="_blank" class="text-[10px] text-blue-400 hover:text-blue-600">千问</a>
+                                    </div>
+                                </div>
+                                <textarea v-model="taskAiResponse" rows="2"
+                                          class="w-full px-2 py-1.5 border border-gray-300 rounded text-xs focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                                          placeholder="在此粘贴 AI 返回的 JSON"></textarea>
+                                <button @click="importTasks" type="button"
+                                        class="w-full bg-blue-500 hover:bg-blue-600 text-white py-1 rounded text-xs font-medium transition-colors"
+                                        :disabled="!taskAiResponse.trim()">📥 导入任务</button>
+                            </div>
+                        </div>
+                        <div v-else>
                             <label class="block text-sm font-medium text-gray-700 mb-2">准备进度</label>
                             <div class="flex items-center space-x-3">
                                 <input v-model.number="form.progress" type="range" min="0" max="100"
@@ -843,9 +969,9 @@
                                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                       placeholder="考试地点、注意事项等（可选）"></textarea>
                         </div>
-                        <div class="flex space-x-3 pt-4">
+                        <div class="flex items-center gap-2 pt-4">
                             <button type="submit"
-                                    class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg font-medium ripple transition-colors">
+                                    class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg font-medium transition-colors">
                                 {{ showEditModal ? '保存修改' : (form.type === 'exam' ? '添加考试' : '添加作业') }}
                             </button>
                             <button type="button" @click="closeModal"
@@ -867,7 +993,7 @@
                                 <div class="flex items-center justify-between">
                                     <label class="text-xs font-medium text-gray-600">提示词（复制后发给 AI）</label>
                                     <button @click="copyPrompt" type="button"
-                                            class="text-xs text-blue-500 hover:text-blue-600 font-medium">📋 复制</button>
+                                            class="text-sm sm:text-xs text-blue-500 hover:text-blue-600 font-medium py-1.5 sm:py-0">📋 复制</button>
                                 </div>
                                 <textarea id="generatedPrompt" readonly rows="6"
                                           class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-xs text-gray-700 font-mono focus:outline-none resize-none"
@@ -889,7 +1015,7 @@
                                 <div class="flex items-center justify-between">
                                     <label class="text-xs font-medium text-gray-600">AI 返回的 JSON</label>
                                     <button @click="pasteResponse" type="button"
-                                            class="text-xs text-blue-500 hover:text-blue-600 font-medium">📄 粘贴</button>
+                                            class="text-sm sm:text-xs text-blue-500 hover:text-blue-600 font-medium py-1.5 sm:py-0">📄 粘贴</button>
                                 </div>
                                 <textarea v-model="aiResponse" rows="4"
                                           class="w-full px-3 py-2 border border-gray-200 rounded-lg text-xs text-gray-700 font-mono focus:outline-none resize-none"
@@ -903,6 +1029,7 @@
                 </div>
             </div>
         </div>
+        </Transition>
     </template>
     </div>
 
