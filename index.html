@@ -257,25 +257,25 @@
                             <span class="sm:hidden">+</span>
                         </button>
                         
-                        <div class="flex bg-gray-100 rounded-lg p-1">
-                            <button @click="currentView = 'list'; listType = 'all'" 
+                        <div class="flex bg-gray-100 rounded-lg p-0.5 sm:p-1">
+                            <button @click="currentView = 'list'; listType = 'all'"
                                     :class="currentView === 'list' && listType === 'all' ? 'bg-white shadow-sm' : ''"
-                                    class="px-3 py-1 rounded-md text-sm font-medium transition-colors">
+                                    class="px-1.5 sm:px-3 py-1 rounded-md text-xs sm:text-sm font-medium transition-colors">
                                 全部
                             </button>
-                            <button @click="currentView = 'list'; listType = 'exam'" 
+                            <button @click="currentView = 'list'; listType = 'exam'"
                                     :class="currentView === 'list' && listType === 'exam' ? 'bg-white shadow-sm' : ''"
-                                    class="px-3 py-1 rounded-md text-sm font-medium transition-colors">
+                                    class="px-1.5 sm:px-3 py-1 rounded-md text-xs sm:text-sm font-medium transition-colors">
                                 考试
                             </button>
-                            <button @click="currentView = 'list'; listType = 'homework'" 
+                            <button @click="currentView = 'list'; listType = 'homework'"
                                     :class="currentView === 'list' && listType === 'homework' ? 'bg-white shadow-sm' : ''"
-                                    class="px-3 py-1 rounded-md text-sm font-medium transition-colors">
+                                    class="px-1.5 sm:px-3 py-1 rounded-md text-xs sm:text-sm font-medium transition-colors">
                                 作业
                             </button>
-                            <button @click="currentView = 'calendar'" 
+                            <button @click="currentView = 'calendar'"
                                     :class="currentView === 'calendar' ? 'bg-white shadow-sm' : ''"
-                                    class="px-3 py-1 rounded-md text-sm font-medium transition-colors">
+                                    class="px-1.5 sm:px-3 py-1 rounded-md text-xs sm:text-sm font-medium transition-colors">
                                 日历
                             </button>
                         </div>
@@ -331,10 +331,10 @@
                  class="absolute inset-0 w-full h-full object-cover opacity-20">
 
             <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-                <h2 class="text-xl md:text-2xl font-serif font-bold mb-2">
+                <h2 class="text-base sm:text-xl md:text-2xl font-serif font-bold mb-1 sm:mb-2">
                     高效备考，从容应考
                 </h2>
-                <p class="text-sm md:text-base text-blue-100 mb-3 max-w-2xl mx-auto">
+                <p class="hidden sm:block text-sm md:text-base text-blue-100 mb-3 max-w-2xl mx-auto">
                     智能管理考试时间，科学规划复习进度，让每一分钟都发挥最大价值
                 </p>
                 <div class="flex flex-wrap justify-center gap-2 text-xs">
@@ -458,19 +458,20 @@
                                     </div>
                                     
                                     <!-- 操作按钮 -->
-                                    <div class="flex items-center space-x-0.5 ml-1.5">
+                                    <div class="flex items-center space-x-0.5 ml-1">
                                         <button @click.stop="toggleCompleted(exam)"
                                                 :class="['px-2 py-1', 'rounded', 'transition-all', 'duration-300', 'border', 'border-gray-200', 'font-medium', 'text-xs',
                                                         exam.completed ? 'bg-green-100 text-green-700 border-green-300 hover:bg-green-200' : 'bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200']">
-                                            {{ exam.completed ? '已完成' : '标记完成' }}
+                                            <span class="sm:inline hidden">{{ exam.completed ? '已完成' : '标记完成' }}</span>
+                                            <span class="sm:hidden">✓</span>
                                         </button>
                                         <button @click.stop="togglePinned(exam)"
-                                                :class="['flex items-center space-x-1', 'px-2 py-1', 'rounded', 'transition-all', 'duration-300', 'border', 'border-gray-200', 'font-medium', 'text-xs',
+                                                :class="['flex items-center justify-center', 'p-1.5', 'rounded', 'transition-all', 'duration-300', 'border', 'border-gray-200',
                                                         exam.pinned ? 'text-yellow-600 bg-yellow-100 border-yellow-300' : 'text-gray-600 hover:text-yellow-600 hover:bg-yellow-50']">
                                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path>
                                             </svg>
-                                            <span class="text-xs">{{ exam.pinned ? '取消顶置' : '顶置' }}</span>
+                                            <span class="text-xs hidden sm:inline">{{ exam.pinned ? '取消顶置' : '顶置' }}</span>
                                         </button>
                                         <button @click.stop="editExam(exam)" 
                                                 class="p-1 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors">
@@ -486,18 +487,19 @@
                                         </button>
                                     </div>
                                 </div>
-                                
+
                                 <!-- 倒计时 -->
                                 <div class="bg-white rounded-md p-1.5 border border-gray-200">
                                     <div class="flex items-center justify-between mb-1">
                                         <span class="text-xs font-medium text-gray-700">{{ exam.type === 'assignment' ? '距离截止' : '距离考试' }}还有</span>
-                                        <span :class="getCountdownClass(exam)" 
+                                        <span :class="getCountdownClass(exam)"
                                               class="text-xs px-1.5 py-0.5 rounded-full font-medium">
                                             {{ getCountdownStatus(exam) }}
                                         </span>
                                     </div>
-                                    
-                                    <div class="grid grid-cols-4 gap-0.5 text-center">
+
+                                    <!-- 桌面端：完整倒计时 -->
+                                    <div class="hidden sm:grid grid-cols-4 gap-0.5 text-center">
                                         <div class="countdown-digit bg-gray-100 rounded-md p-1">
                                             <div class="text-base font-bold text-gray-900">{{ getCountdown(exam).days }}</div>
                                             <div class="text-xs text-gray-500">天</div>
@@ -514,6 +516,10 @@
                                             <div class="text-base font-bold text-gray-900">{{ getCountdown(exam).seconds }}</div>
                                             <div class="text-xs text-gray-500">秒</div>
                                         </div>
+                                    </div>
+                                    <!-- 手机端：仅剩X天 -->
+                                    <div class="sm:hidden text-xs text-gray-600">
+                                        还剩 <span class="font-bold text-gray-900">{{ getCountdown(exam).days }}</span> 天
                                     </div>
                                     
                                     <!-- 进度条 -->
@@ -603,7 +609,7 @@
                 </div>
                 
                 <!-- 侧边栏 -->
-                <div class="lg:col-span-1">
+                <div class="hidden sm:block lg:col-span-1">
                     <!-- 快速统计 -->
                     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-4">
                         <h3 class="text-base font-serif font-bold text-gray-900 mb-3">备考统计</h3>
@@ -703,11 +709,11 @@
 
         <!-- 添加/编辑考试模态框 -->
         <div v-if="showAddModal || showEditModal"
-             class="fixed inset-0 bg-black bg-opacity-50 modal-backdrop flex items-center justify-center z-50 p-4"
+             class="fixed inset-0 bg-black bg-opacity-50 modal-backdrop flex items-end sm:items-center justify-center z-50"
              @click="closeModal">
-            <div class="bg-white rounded-xl shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto"
+            <div class="bg-white rounded-t-xl sm:rounded-xl shadow-xl max-w-lg w-full max-h-[90vh] sm:max-h-[85vh] overflow-y-auto sm:m-4"
                  @click.stop>
-                <div class="p-6">
+                <div class="p-4 sm:p-6">
                     <div class="flex items-center justify-between mb-4">
                         <h3 class="text-lg font-serif font-bold text-gray-900">
                             {{ showEditModal ? (editingExam.type === 'assignment' ? '编辑作业' : '编辑考试') : '添加安排' }}
